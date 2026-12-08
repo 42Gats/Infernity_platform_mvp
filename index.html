@@ -105,6 +105,9 @@
                 <button onclick="switchTab('companions')" id="btn-companions" class="px-3 py-2 rounded-lg text-xs font-semibold transition-all text-stone-400 hover:text-white hover:bg-infernal-700 whitespace-nowrap">
                     <i class="fa-solid fa-feather-pointed mr-1.5"></i>Compagnons
                 </button>
+                <button onclick="switchTab('unlockables')" id="btn-unlockables" class="px-3 py-2 rounded-lg text-xs font-semibold transition-all text-stone-400 hover:text-white hover:bg-infernal-700 whitespace-nowrap">
+                    <i class="fa-solid fa-user-plus mr-1.5"></i>Classes & Races
+                </button>
                 <button onclick="switchTab('quests')" id="btn-quests" class="px-3 py-2 rounded-lg text-xs font-semibold transition-all text-stone-400 hover:text-white hover:bg-infernal-700 whitespace-nowrap">
                     <i class="fa-solid fa-scroll mr-1.5"></i>Quêtes
                 </button>
@@ -244,7 +247,7 @@
                 </div>
 
                 <!-- Panneau de contrôle du tirage -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                     <!-- Tirage Artefact Post-Combat -->
                     <div class="bg-infernal-900 border border-infernal-700 rounded-xl p-5 flex flex-col justify-between">
                         <div>
@@ -276,45 +279,69 @@
                                     </select>
                                 </div>
                                 <button onclick="rollLootRoulette()" class="w-full bg-amber-700 hover:bg-amber-600 text-white py-3 rounded-lg text-sm font-bold shadow-lg transition flex items-center justify-center gap-2">
-                                    <i class="fa-solid fa-dice text-lg animate-spin"></i> Lancer le Tirage d'Artefact (Roulette)
+                                    <i class="fa-solid fa-dice text-lg animate-spin"></i> Lancer le Tirage d'Artefact
                                 </button>
                             </div>
                         </div>
+                    </div>
 
-                        <!-- Récompense de Boss (3 Passifs) -->
-                        <div class="bg-infernal-900 border border-infernal-700 rounded-xl p-5 flex flex-col justify-between">
-                            <div>
-                                <h3 class="font-bold text-white text-base mb-3 flex items-center gap-2">
-                                    <i class="fa-solid fa-crown text-amber-400"></i> Coffre de Boss (3 Passifs)
-                                </h3>
-                                <div class="space-y-3 mb-4">
-                                    <div>
-                                        <label class="block text-xs text-stone-400 mb-1">Étage du Boss vaincu :</label>
-                                        <select id="boss-floor-select" class="w-full bg-infernal-800 border border-infernal-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
-                                            <option value="1" selected>Étage 1</option>
-                                            <option value="2">Étage 2</option>
-                                            <option value="3">Étage 3</option>
-                                            <option value="4">Étage 4</option>
-                                            <option value="5">Étage 5</option>
-                                            <option value="6">Étage 6</option>
-                                            <option value="6">Étage 6</option>
-                                            <option value="7">Étage 7</option>
-                                            <option value="7">Étage 7</option>
-                                            <option value="8">Étage 8</option>
-                                            <option value="8">Étage 8</option>
-                                            <option value="9">Étage 9</option>
-                                            <option value="10">Étage 10 (Boss Final)</option>
-                                        </select>
-                                    </div>
-                                    <div class="pt-6">
-                                        <button onclick="rollBossPassives()" class="w-full bg-red-800 hover:bg-red-700 text-white py-3 rounded-lg text-sm font-bold shadow-lg transition flex items-center justify-center gap-2">
-                                            <i class="fa-solid fa-gift text-lg"></i> Ouvrir le Coffre du Boss (3 Passifs)
-                                        </button>
-                                    </div>
+                    <!-- Tirage Artefact par Rareté Précise (Salles de Défi) -->
+                    <div class="bg-infernal-900 border border-infernal-700 rounded-xl p-5 flex flex-col justify-between">
+                        <div>
+                            <h3 class="font-bold text-white text-base mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-bullseye text-amber-400"></i> Tirage par Rareté (Salles de Défi)
+                            </h3>
+                            <div class="space-y-3 mb-4">
+                                <div>
+                                    <label class="block text-xs text-stone-400 mb-1">Rareté souhaitée :</label>
+                                    <select id="loot-rarity-select" class="w-full bg-infernal-800 border border-infernal-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                                        <option value="Commun">Commun</option>
+                                        <option value="Peu commun" selected>Peu commun</option>
+                                        <option value="Rare">Rare</option>
+                                        <option value="Épique">Épique</option>
+                                        <option value="Légendaire">Légendaire</option>
+                                    </select>
+                                </div>
+                                <div class="pt-6">
+                                    <button onclick="rollLootByRarity()" class="w-full bg-purple-800 hover:bg-purple-700 text-white py-3 rounded-lg text-sm font-bold shadow-lg transition flex items-center justify-center gap-2">
+                                        <i class="fa-solid fa-wand-magic-sparkles text-lg"></i> Tirer par Rareté Précise
+                                    </button>
                                 </div>
                             </div>
                         </div>
                     </div>
+
+                    <!-- Récompense de Boss (3 Passifs) -->
+                    <div class="bg-infernal-900 border border-infernal-700 rounded-xl p-5 flex flex-col justify-between">
+                        <div>
+                            <h3 class="font-bold text-white text-base mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-crown text-amber-400"></i> Coffre de Boss (3 Passifs)
+                            </h3>
+                            <div class="space-y-3 mb-4">
+                                <div>
+                                    <label class="block text-xs text-stone-400 mb-1">Étage du Boss vaincu :</label>
+                                    <select id="boss-floor-select" class="w-full bg-infernal-800 border border-infernal-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                                        <option value="1" selected>Étage 1</option>
+                                        <option value="2">Étage 2</option>
+                                        <option value="3">Étage 3</option>
+                                        <option value="4">Étage 4</option>
+                                        <option value="5">Étage 5</option>
+                                        <option value="6">Étage 6</option>
+                                        <option value="7">Étage 7</option>
+                                        <option value="8">Étage 8</option>
+                                        <option value="9">Étage 9</option>
+                                        <option value="10">Étage 10 (Boss Final)</option>
+                                    </select>
+                                </div>
+                                <div class="pt-6">
+                                    <button onclick="rollBossPassives()" class="w-full bg-red-800 hover:bg-red-700 text-white py-3 rounded-lg text-sm font-bold shadow-lg transition flex items-center justify-center gap-2">
+                                        <i class="fa-solid fa-gift text-lg"></i> Ouvrir le Coffre (3 Passifs)
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 </div>
 
                 <!-- Zone d'animation & de résultat de la roulette / coffre -->
@@ -368,6 +395,32 @@
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="companions-grid">
+                    <!-- Rempli par JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SECTION : CLASSES & RACES (NOUVEL ONGLET) ================= -->
+        <section id="tab-unlockables" class="space-y-6 hidden">
+            <div class="bg-infernal-800/90 border border-infernal-700 rounded-2xl p-6 shadow-xl">
+                <div class="flex flex-wrap justify-between items-center gap-4 mb-6 pb-4 border-b border-infernal-700">
+                    <div>
+                        <h2 class="text-2xl font-black text-white flex items-center gap-2">
+                            <i class="fa-solid fa-user-plus text-amber-400"></i> Suivi des Classes et Races Débloquables
+                        </h2>
+                        <p class="text-sm text-stone-400">Suivi des quêtes de salles mystères, progression « En cours » et déblocages permanents.</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <select id="unlockable-type-filter" onchange="renderUnlockables()" class="bg-infernal-900 border border-infernal-600 rounded-xl px-4 py-2 text-sm text-stone-200 focus:outline-none focus:border-amber-500">
+                            <option value="all">Classes et Races</option>
+                            <option value="Classe">Classes uniquement</option>
+                            <option value="Race">Races uniquement</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Grille des Classes et Races -->
+                <div id="unlockables-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <!-- Rempli par JS -->
                 </div>
             </div>
@@ -491,6 +544,8 @@
     <script src="js/data/passives.js"></script>
     <script src="js/data/quests.js"></script>
     <script src="js/data/companions.js"></script>
+    <script src="js/data/unlockables.js"></script>
+    <script src="js/unlockables_logic.js"></script>
     <script src="js/data/upgrades.js"></script>
     <script src="js/data/catalogs.js"></script>
     <script src="js/app.js"></script>

@@ -16,6 +16,8 @@ let hubState = {
     foundPassives: [],
     purchasedPassives: [],
     discoveredCompanions: [],
+    unlockedClassesRaces: [],
+    inProgressClassesRaces: [],
     activeRunQuests: [],
     companions: { scout: 1, healer: 1, smith: 1, tricks: 1 },
     selectedArtifacts: [],
@@ -29,6 +31,7 @@ let dungeonMapState = {
     currentFloor: 1,
     currentNodeIndex: 1,
     unlockedMaxNode: 1,
+    scoutVisibleNodes: 1, // Nombre de nœuds visibles d'avance grâce à l'Éclaireur (1 à 6)
     nodes: []
 };
 
@@ -78,6 +81,7 @@ function applyHubStateToDOM() {
     renderLoadoutSelectors();
     renderCodex();
     renderCompanions();
+    renderUnlockables();
     renderActiveQuests();
 }
 
@@ -255,7 +259,8 @@ function renderCodex() {
         if (!isFound && !isUnlocked && !mjUnlocked) {
             card.innerHTML = `<div><div class="flex justify-between items-start mb-2"><h4 class="font-bold text-stone-500 text-sm">??? (Inconnu)</h4><span class="text-[10px] px-2 py-0.5 rounded border ${badgeStyle(item.rarity)}">${item.rarity}</span></div><p class="text-xs text-stone-600 italic mb-3">Jamais découvert au cours des expéditions.</p></div><div class="text-[11px] text-stone-600 pt-2 border-t border-infernal-800">Statut : Bloqué (???)</div>`;
         } else {
-            card.innerHTML = `<div><div class="flex justify-between items-start mb-2"><h4 class="font-bold text-white text-sm">${item.name}</h4><span class="text-[10px] px-2 py-0.5 rounded border ${badgeStyle(item.rarity)}">${item.rarity}</span></div><p class="text-xs text-stone-300 mb-3">${item.effect}</p></div><div class="pt-2 border-t border-infernal-800 flex justify-between items-center text-[11px]"><span class="text-stone-400">${isArtifact ? 'Artefact' : ('Coût budget : ' + item.cost + ' pt(s)')}</span>${mjUnlocked ? renderMjCodexAction(item, isArtifact, isFound, isUnlocked) : renderClientCodexStatus(isArtifact, isFound, isUnlocked)}</div>`;
+            const costDisplay = isArtifact ? 'Artefact' : `Coût : <strong class="text-amber-400">${item.unlockCost} PI</strong> <span class="text-stone-500">(Budget ${item.cost} pt${item.cost>1?'s':''})</span>`;
+            card.innerHTML = `<div><div class="flex justify-between items-start mb-2"><h4 class="font-bold text-white text-sm">${item.name}</h4><span class="text-[10px] px-2 py-0.5 rounded border ${badgeStyle(item.rarity)}">${item.rarity}</span></div><p class="text-xs text-stone-300 mb-3">${item.effect}</p></div><div class="pt-2 border-t border-infernal-800 flex justify-between items-center text-[11px]"><span class="text-stone-400">${costDisplay}</span>${mjUnlocked ? renderMjCodexAction(item, isArtifact, isFound, isUnlocked) : renderClientCodexStatus(isArtifact, isFound, isUnlocked)}</div>`;
         }
         container.appendChild(card);
     });
@@ -301,14 +306,31 @@ function togglePassive(name, cost) { const i = hubState.selectedPassives.indexOf
 // --- NAVIGATION & AUTH MJ ---
 function switchTab(tabId) {
     if (tabId === 'mj' && !mjUnlocked) { document.getElementById('mj-auth-modal').classList.remove('hidden'); return; }
-    ['hub','dungeon','loot','codex','companions','quests','mj'].forEach(id => { const el = document.getElementById(`tab-${id}`); const btn = document.getElementById(`btn-${id}`); if (el) el.classList.add('hidden'); if (btn) { btn.classList.remove('bg-red-800','text-white','shadow'); btn.classList.add('text-stone-400','hover:text-white','hover:bg-infernal-700'); } });
+    ['hub','dungeon','loot','codex','companions','unlockables','quests','mj'].forEach(id => { const el = document.getElementById(`tab-${id}`); const btn = document.getElementById(`btn-${id}`); if (el) el.classList.add('hidden'); if (btn) { btn.classList.remove('bg-red-800','text-white','shadow'); btn.classList.add('text-stone-400','hover:text-white','hover:bg-infernal-700'); } });
     const targetTab = document.getElementById(`tab-${tabId}`); const targetBtn = document.getElementById(`btn-${tabId}`);
     if (targetTab) { targetTab.classList.remove('hidden'); void targetTab.offsetWidth; }
     if (targetBtn) { targetBtn.classList.add('bg-red-800','text-white','shadow'); targetBtn.classList.remove('text-stone-400','hover:text-white','hover:bg-infernal-700'); }
 }
-function verifyMjPin(e) { e.preventDefault(); const pin = document.getElementById('mj-pin-input').value; if (pin === "3005") { mjUnlocked = true; document.getElementById('mj-auth-modal').classList.add('hidden'); document.getElementById('mj-lock-icon').innerHTML = '<i class="fa-solid fa-unlock text-emerald-400"></i>'; switchTab('mj'); } else document.getElementById('mj-auth-error').classList.remove('hidden'); }
+function verifyMjPin(e) {
+    e.preventDefault();
+    const pin = document.getElementById('mj-pin-input').value;
+    if (pin === "3005") {
+        mjUnlocked = true;
+        document.getElementById('mj-auth-modal').classList.add('hidden');
+        document.getElementById('mj-lock-icon').innerHTML = '<i class="fa-solid fa-unlock text-emerald-400"></i>';
+        switchTab('mj');
+        saveHubState();
+    } else {
+        document.getElementById('mj-auth-error').classList.remove('hidden');
+    }
+}
 function closeMjAuth() { document.getElementById('mj-auth-modal').classList.add('hidden'); }
-function lockMj() { mjUnlocked = false; document.getElementById('mj-lock-icon').innerHTML = '<i class="fa-solid fa-lock"></i>'; switchTab('hub'); }
+function lockMj() {
+    mjUnlocked = false;
+    document.getElementById('mj-lock-icon').innerHTML = '<i class="fa-solid fa-lock"></i>';
+    switchTab('hub');
+    saveHubState();
+}
 
 // --- EXPORT / IMPORT ---
 function exportSave() { const s = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(hubState, null, 2)); const a = document.createElement('a'); a.href = s; a.download = "infernity_save.json"; document.body.appendChild(a); a.click(); a.remove(); }
@@ -319,11 +341,44 @@ function renderPlayerDungeonMap() {
     const c = document.getElementById('dungeon-map-container');
     if (!c) return;
     if (!dungeonMapState.nodes.length) { c.innerHTML = `<div class="text-center text-stone-500 py-16 italic text-sm">Aucun parcours généré. ${mjUnlocked ? 'Le MJ peut générer la carte.' : 'En attente du MJ.'}</div>`; return; }
-    let html = `<div class="w-full space-y-6 max-w-4xl mx-auto py-4"><div class="flex flex-wrap justify-between items-center bg-infernal-800 p-4 rounded-xl border border-infernal-700 gap-4"><div><span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Étage ${dungeonMapState.currentFloor} — Position : Nœud ${dungeonMapState.currentNodeIndex} / 10</span><h4 class="text-white font-black text-base">Carte interactive</h4></div>${mjUnlocked ? `<div class="flex items-center gap-2"><span class="text-xs text-red-400 font-bold"><i class="fa-solid fa-user-shield"></i> Contrôle MJ :</span><button onclick="mjAdvanceDungeonNode()" class="bg-red-800 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow">Avancer au Nœud Suivant ➔</button></div>` : `<span class="text-xs text-stone-400 italic">🔒 Le MJ pilote la progression</span>`}</div>`;
-    dungeonMapState.nodes.forEach((n, i) => { const lvl = n.level; const cur = lvl === dungeonMapState.currentNodeIndex; const vis = lvl <= dungeonMapState.unlockedMaxNode + 1;
+    let html = `<div class="w-full space-y-6 max-w-4xl mx-auto py-4">
+        <div class="flex flex-wrap justify-between items-center bg-infernal-800 p-4 rounded-xl border border-infernal-700 gap-4">
+            <div>
+                <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Étage ${dungeonMapState.currentFloor} — Position : Nœud ${dungeonMapState.currentNodeIndex} / 10</span>
+                <h4 class="text-white font-black text-base">Carte interactive</h4>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                ${mjUnlocked ? `
+                    <div class="flex items-center gap-1.5 bg-infernal-900 px-3 py-1.5 rounded-lg border border-infernal-700 text-xs">
+                        <span class="text-amber-400 font-bold"><i class="fa-solid fa-eye"></i> Visibilité (Éclaireur) :</span>
+                        <select id="mj-scout-select" onchange="mjUpdateScoutVisibility(this.value)" class="bg-infernal-800 border border-infernal-600 rounded px-2 py-1 text-white font-bold text-xs focus:outline-none focus:border-amber-500">
+                            <option value="1" ${dungeonMapState.scoutVisibleNodes===1?'selected':''}>1 Nœud (Standard)</option>
+                            <option value="2" ${dungeonMapState.scoutVisibleNodes===2?'selected':''}>2 Nœuds</option>
+                            <option value="3" ${dungeonMapState.scoutVisibleNodes===3?'selected':''}>3 Nœuds</option>
+                            <option value="4" ${dungeonMapState.scoutVisibleNodes===4?'selected':''}>4 Nœuds</option>
+                            <option value="5" ${dungeonMapState.scoutVisibleNodes===5?'selected':''}>5 Nœuds</option>
+                            <option value="6" ${dungeonMapState.scoutVisibleNodes===6?'selected':''}>6 Nœuds (Max)</option>
+                        </select>
+                    </div>
+                ` : ''}
+                ${mjUnlocked ? `<div class="flex items-center gap-2"><button onclick="mjAdvanceDungeonNode()" class="bg-red-800 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow">Avancer au Nœud Suivant ➔</button></div>` : `<span class="text-xs text-stone-400 italic">🔒 Le MJ pilote la progression</span>`}
+            </div>
+        </div>`;
+    dungeonMapState.nodes.forEach((n, i) => {
+        const lvl = n.level;
+        const cur = lvl === dungeonMapState.currentNodeIndex;
+        const maxVisibleLevel = dungeonMapState.currentNodeIndex + (dungeonMapState.scoutVisibleNodes || 1);
+        const vis = lvl <= maxVisibleLevel;
         html += `<div class="relative bg-infernal-900 border ${cur ? 'border-amber-500 ring-2 ring-amber-500/30' : 'border-infernal-700'} rounded-xl p-4 flex flex-col md:flex-row items-center gap-4 transition-all"><div class="flex items-center gap-3 min-w-[140px]"><div class="w-9 h-9 rounded-full flex items-center justify-center font-black text-sm ${cur ? 'bg-amber-600 text-white shadow-lg animate-pulse' : (lvl < dungeonMapState.currentNodeIndex ? 'bg-emerald-900 text-emerald-300' : 'bg-infernal-800 text-stone-400 border border-infernal-600')}">${lvl === 10 ? '👑' : lvl}</div><div><h5 class="font-bold text-white text-xs">${lvl === 10 ? 'Boss Final' : 'Nœud ' + lvl}</h5><span class="text-[10px] ${cur ? 'text-amber-400 font-bold' : 'text-stone-400'}">${cur ? '📍 Position Actuelle' : (lvl < dungeonMapState.currentNodeIndex ? 'Visité ✅' : 'À venir')}</span></div></div><div class="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">`;
         if (!vis) html += `<div class="col-span-full bg-infernal-950 border border-infernal-800 rounded-lg p-3 text-center text-stone-500 text-xs italic">🔒 Brouillard de guerre</div>`;
-        else n.choices.forEach(r => { let bc = "bg-stone-800 text-stone-300 border-stone-600"; if (r.category === 'Combat') bc = "bg-red-950 text-red-300 border-red-800"; if (r.category === 'Défi') bc = "bg-amber-950 text-amber-300 border-amber-800"; if (r.category === 'Mystère') bc = "bg-purple-950 text-purple-300 border-purple-800"; if (r.category === 'Spécial') bc = "bg-blue-950 text-blue-300 border-blue-800"; if (r.category === 'Boss') bc = "bg-red-900 text-white border-red-600"; const rt = r.category === 'Combat' ? 'Salle de Combat' : r.category; html += `<div class="bg-infernal-800/90 border ${cur ? 'border-amber-500/80 shadow' : 'border-infernal-600'} rounded-lg p-3 flex flex-col justify-between"><div class="flex justify-between items-start mb-1.5"><span class="text-[10px] px-2 py-0.5 rounded border font-bold ${bc}">${r.category}</span></div><p class="text-xs text-stone-200 font-medium">${rt}</p></div>`; });
+        else n.choices.forEach(r => { let bc = "bg-stone-800 text-stone-300 border-stone-600"; if (r.category === 'Combat') bc = "bg-red-950 text-red-300 border-red-800"; if (r.category === 'Défi') bc = "bg-amber-950 text-amber-300 border-amber-800"; if (r.category === 'Mystère') bc = "bg-purple-950 text-purple-300 border-purple-800"; if (r.category === 'Spécial') bc = "bg-blue-950 text-blue-300 border-blue-800"; if (r.category === 'Boss') bc = "bg-red-900 text-white border-red-600";
+            let rt = r.category === 'Combat' ? 'Salle de Combat' : r.category;
+            if (r.category === 'Combat') {
+                if (r.desc.includes('Facile')) rt = 'Combat (Facile)';
+                else if (r.desc.includes('Moyen')) rt = 'Combat (Moyen)';
+                else if (r.desc.includes('Difficile')) rt = 'Combat (Difficile)';
+            }
+            html += `<div class="bg-infernal-800/90 border ${cur ? 'border-amber-500/80 shadow' : 'border-infernal-600'} rounded-lg p-3 flex flex-col justify-between"><div class="flex justify-between items-start mb-1.5"><span class="text-[10px] px-2 py-0.5 rounded border font-bold ${bc}">${r.category}</span></div><p class="text-xs text-stone-200 font-medium">${rt}</p></div>`; });
         html += `</div></div>`; });
     html += `</div>`; c.innerHTML = html;
 }
@@ -340,6 +395,12 @@ function generateDungeon() {
     const bn = window.FLOOR_BOSSES[floor] || "Boss Suprême"; dungeonMapState.nodes.push({level:10,choices:[{id:'n10_boss',category:'Boss',desc:bn,visited:false}]});
     html += `<div class="bg-red-950/70 border border-red-700 rounded-xl p-3.5 text-xs"><div class="flex justify-between items-center mb-1"><span class="font-bold text-red-300 text-sm">👑 Nœud 10 : Boss d'Étage</span><span class="text-[10px] bg-red-900 text-white px-2 py-0.5 rounded font-bold">Obligatoire</span></div><div class="text-white font-bold text-sm mb-1">${bn}</div><p class="text-[11px] text-red-200">Point de convergence de l'étage <strong>${floor}</strong>.</p></div>`;
     out.innerHTML = html;
+    renderPlayerDungeonMap();
+}
+
+function mjUpdateScoutVisibility(val) {
+    dungeonMapState.scoutVisibleNodes = parseInt(val) || 1;
+    renderPlayerDungeonMap();
 }
 
 // ===========================
@@ -374,8 +435,72 @@ function borderStyle(r) {
 }
 
 // ===========================
-// TIROIR ARTEFACT (ROULETTE)
+// TIRAGE D'ARTEFACT PAR RARETÉ PRÉCISE (SALLES DE DÉFI)
 // ===========================
+function rollLootByRarity() {
+    if (lootAnimating) return;
+
+    const rarityEl = document.getElementById('loot-rarity-select');
+    const box = document.getElementById('loot-animation-container');
+
+    if (!rarityEl || !box) return;
+
+    const rarity = rarityEl.value;
+    const pool = window.ALL_ARTIFACTS.filter(a => a.rarity === rarity);
+    let won = null;
+
+    if (pool.length) {
+        won = pool[Math.floor(Math.random() * pool.length)];
+        if (!hubState.foundArtifacts.includes(won.name)) {
+            hubState.foundArtifacts.push(won.name);
+            saveHubState();
+        }
+    }
+
+    const CENTER_INDEX = 17;
+    const items = [];
+    for (let i = 0; i < 35; i++) {
+        const p = window.ALL_ARTIFACTS.filter(a => a.rarity === rarity);
+        items.push(p.length ? p[Math.floor(Math.random()*p.length)] : window.ALL_ARTIFACTS[0]);
+    }
+    if (won) {
+        items[CENTER_INDEX] = won;
+    }
+
+    const ITEM_WIDTH = 140;
+    const GAP = 16;
+    const STEP = ITEM_WIDTH + GAP;
+    const OFFSET = (CENTER_INDEX * STEP) - (430 - (ITEM_WIDTH / 2)) - STEP;
+
+    box.innerHTML = `<div class="text-xs text-purple-400 font-bold mb-2 uppercase tracking-wider">Tirage Défi (Rareté : ${rarity})...</div>
+    <div class="roulette-container w-full bg-infernal-900 border border-infernal-600 rounded-xl py-6 px-4 relative my-2"><div class="roulette-pointer"></div><div id="roulette-track" class="roulette-track" style="transform:translateX(0)">${items.map(it => `<div class="w-[140px] flex-shrink-0 bg-infernal-800 border ${borderStyle(it.rarity)} rounded-xl p-3 flex flex-col items-center justify-center text-center shadow-lg"><span class="text-[10px] px-2 py-0.5 rounded border ${badgeStyle(it.rarity)} mb-1">${it.rarity}</span><div class="font-black text-white text-xs truncate w-full">${it.name}</div></div>`).join('')}</div></div>
+    <div class="text-[11px] text-stone-500 italic mt-2">Roulette de défi magique...</div>`;
+
+    lootAnimating = true;
+
+    setTimeout(() => {
+        const t = document.getElementById('roulette-track');
+        if (t) {
+            t.style.transition = 'transform 6s cubic-bezier(0.05, 0.7, 0.1, 1)';
+            t.style.transform = `translateX(-${OFFSET}px)`;
+        }
+    }, 100);
+
+    setTimeout(() => {
+        if (won) {
+            box.innerHTML = `<div class="text-center" style="animation: bounceLimited 1.5s ease-out 3;">
+                <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">🎉 Artefact de Défi Obtenu !</span>
+                <h4 class="font-black text-white text-lg mb-1">${won.name}</h4>
+                <span class="text-[10px] inline-block px-2.5 py-0.5 rounded border ${badgeStyle(rarity)} mb-2">${rarity}</span>
+                <p class="text-xs text-stone-300 text-center mb-3 max-w-md mx-auto">${won.effect}</p>
+                <button onclick="rollLootByRarity()" class="bg-purple-700 hover:bg-purple-600 text-white px-4 py-2 rounded-lg text-xs font-bold transition shadow">Relancer</button>
+            </div>`;
+        } else {
+            box.innerHTML = `<div class="text-center"><span class="text-xs font-bold text-red-400 uppercase tracking-wider">💨 Aucun Artefact</span><p class="text-xs text-stone-400 my-3">Aucun artefact disponible pour cette rareté.</p><button onclick="rollLootByRarity()" class="bg-infernal-700 hover:bg-infernal-600 text-white px-4 py-2 rounded-lg text-xs font-bold transition">Réessayer</button></div>`;
+        }
+        lootAnimating = false;
+    }, 6200);
+}
 function rollLootRoulette() {
     // Anti-double-clic : ignorer si animation en cours
     if (lootAnimating) return;
@@ -419,8 +544,10 @@ function rollLootRoulette() {
         items[CENTER_INDEX] = { name: "— Rien —", rarity: "Aucun", effect: "" };
     }
 
-    const ITEM_W = 156;
-    const OFFSET = CENTER_INDEX * ITEM_W - 430;
+    const ITEM_WIDTH = 140;
+    const GAP = 16;
+    const STEP = ITEM_WIDTH + GAP;
+    const OFFSET = (CENTER_INDEX * STEP) - (430 - (ITEM_WIDTH / 2)) - STEP;
 
     box.innerHTML = `<div class="text-xs text-amber-400 font-bold mb-2 uppercase tracking-wider">Tirage (Étage ${floor} — ${diff})...</div>
     <div class="roulette-container w-full bg-infernal-900 border border-infernal-600 rounded-xl py-6 px-4 relative my-2"><div class="roulette-pointer"></div><div id="roulette-track" class="roulette-track" style="transform:translateX(0)">${items.map(it => `<div class="w-[140px] flex-shrink-0 bg-infernal-800 border ${borderStyle(it.rarity)} rounded-xl p-3 flex flex-col items-center justify-center text-center shadow-lg"><span class="text-[10px] px-2 py-0.5 rounded border ${badgeStyle(it.rarity)} mb-1">${it.rarity}</span><div class="font-black text-white text-xs truncate w-full">${it.name}</div></div>`).join('')}</div></div>
