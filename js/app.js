@@ -1,5 +1,6 @@
 // --- ÉTAT DE LA SAUVEGARDE ---
-let hubState = {
+// --- ÉTAT DE LA SAUVEGARDE INITIAL ---
+const DEFAULT_HUB_STATE = {
     coins: 50,
     startLevel: 1,
     xpBonus: 0,
@@ -23,6 +24,8 @@ let hubState = {
     selectedArtifacts: [],
     selectedPassives: []
 };
+
+let hubState = JSON.parse(JSON.stringify(DEFAULT_HUB_STATE));
 
 let mjUnlocked = false;
 let lootAnimating = false; // Verrou anti-double-clic pour la roulette
@@ -68,6 +71,25 @@ function loadState() {
 function saveHubState() {
     localStorage.setItem('infernity_state_v5', JSON.stringify(hubState));
     applyHubStateToDOM();
+}
+
+function resetGameDatabase() {
+    if (confirm("Voulez-vous vraiment réinitialiser complètement la sauvegarde et la base de données aux valeurs de base ?")) {
+        localStorage.removeItem('infernity_state_v5');
+        hubState = JSON.parse(JSON.stringify(DEFAULT_HUB_STATE));
+        mjUnlocked = false;
+        dungeonMapState = {
+            currentFloor: 1,
+            currentNodeIndex: 1,
+            unlockedMaxNode: 1,
+            scoutVisibleNodes: 1,
+            nodes: []
+        };
+        mjRollRunQuestsInternal();
+        saveHubState();
+        alert("La sauvegarde a été réinitialisée avec succès !");
+        switchTab('hub');
+    }
 }
 
 function applyHubStateToDOM() {

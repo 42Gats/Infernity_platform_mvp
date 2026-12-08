@@ -502,6 +502,19 @@
                     </div>
                 </div>
 
+                <!-- Réinitialisation de la Base de Données & Sauvegarde -->
+                <div class="bg-red-950/60 border border-red-800/80 rounded-xl p-5 mt-6 flex flex-wrap justify-between items-center gap-4">
+                    <div>
+                        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-400"></i> Réinitialisation Totale
+                        </h3>
+                        <p class="text-xs text-stone-300">Remet à zéro la sauvegarde (PI de base, aucun artefact ni passif débloqué/acheté).</p>
+                    </div>
+                    <button onclick="resetGameDatabase()" class="bg-red-800 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-xs font-bold transition shadow">
+                        <i class="fa-solid fa-rotate-right mr-1.5"></i> Reset Sauvegarde / Base
+                    </button>
+                </div>
+
                 <!-- Générateur de Donjon -->
                 <div class="bg-infernal-900 border border-infernal-700 rounded-xl p-5">
                     <div class="flex flex-wrap justify-between items-center gap-4 mb-4">
