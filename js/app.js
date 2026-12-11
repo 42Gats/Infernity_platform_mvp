@@ -4,6 +4,8 @@ const DEFAULT_HUB_STATE = {
     coins: 50,
     startLevel: 1,
     xpBonus: 0,
+    currentLevel: 1,
+    currentXp: 0,
     artifactSlots: 1,
     passiveBudget: 3,
     potionsQty: 0,
@@ -60,8 +62,9 @@ function pickRarity(ref1, ref10, floor) {
 function loadState() {
     const saved = localStorage.getItem('infernity_state_v5');
     if (saved) {
-        try { hubState = JSON.parse(saved); } catch(e) { console.error("Erreur chargement save", e); }
+        try { hubState = { ...JSON.parse(JSON.stringify(DEFAULT_HUB_STATE)), ...JSON.parse(saved) }; } catch(e) { console.error("Erreur chargement save", e); }
     }
+    normalizeGroupXp();
     if (!hubState.activeRunQuests || hubState.activeRunQuests.length === 0) {
         mjRollRunQuestsInternal();
     }
@@ -105,6 +108,7 @@ function applyHubStateToDOM() {
     renderCompanions();
     renderUnlockables();
     renderActiveQuests();
+    renderGroupXp();
 }
 
 function setMjCoinsFromInput() {
@@ -328,10 +332,11 @@ function togglePassive(name, cost) { const i = hubState.selectedPassives.indexOf
 // --- NAVIGATION & AUTH MJ ---
 function switchTab(tabId) {
     if (tabId === 'mj' && !mjUnlocked) { document.getElementById('mj-auth-modal').classList.remove('hidden'); return; }
-    ['hub','dungeon','loot','codex','companions','unlockables','quests','mj'].forEach(id => { const el = document.getElementById(`tab-${id}`); const btn = document.getElementById(`btn-${id}`); if (el) el.classList.add('hidden'); if (btn) { btn.classList.remove('bg-red-800','text-white','shadow'); btn.classList.add('text-stone-400','hover:text-white','hover:bg-infernal-700'); } });
+    ['hub','dungeon','loot','codex','companions','unlockables','quests','xp','mj'].forEach(id => { const el = document.getElementById(`tab-${id}`); const btn = document.getElementById(`btn-${id}`); if (el) el.classList.add('hidden'); if (btn) { btn.classList.remove('bg-red-800','text-white','shadow'); btn.classList.add('text-stone-400','hover:text-white','hover:bg-infernal-700'); } });
     const targetTab = document.getElementById(`tab-${tabId}`); const targetBtn = document.getElementById(`btn-${tabId}`);
     if (targetTab) { targetTab.classList.remove('hidden'); void targetTab.offsetWidth; }
     if (targetBtn) { targetBtn.classList.add('bg-red-800','text-white','shadow'); targetBtn.classList.remove('text-stone-400','hover:text-white','hover:bg-infernal-700'); }
+    if (tabId === 'xp') renderGroupXp();
 }
 function verifyMjPin(e) {
     e.preventDefault();
@@ -641,4 +646,210 @@ function chooseBossPassive(name) {
     rollBossPassives();
 }
 
-window.onload = loadState;
+// --- XP DU GROUPE (PARTAGÉE) & CALCULATEUR DE COMBAT ---
+const XP_BASE_BY_DIFFICULTY = { Facile: 1, Moyen: 2, Difficile: 3, Boss: 5 };
+let pendingXpGain = null; // XP issue du dernier calcul, en attente de validation MJ
+
+function xpNeededForLevel(level) { return Math.max(1, parseInt(level) || 1) * 5; }
+
+// Normalise currentLevel / currentXp et applique les montées de niveau (seuil = niveau × 5, XP excédentaire conservée)
+function normalizeGroupXp() {
+    let level = Math.max(1, parseInt(hubState.currentLevel) || 1);
+    let xp = Math.max(0, parseInt(hubState.currentXp) || 0);
+    while (xp >= xpNeededForLevel(level)) { xp -= xpNeededForLevel(level); level++; }
+    hubState.currentLevel = level;
+    hubState.currentXp = xp;
+}
+
+// Ajoute (positif) ou retire (négatif) de l'XP au groupe, avec montées/descentes de niveau
+function addXpToGroup(amount) {
+    amount = parseInt(amount) || 0;
+    if (!amount) return;
+    normalizeGroupXp();
+    let level = hubState.currentLevel;
+    let xp = hubState.currentXp + amount;
+    while (xp >= xpNeededForLevel(level)) { xp -= xpNeededForLevel(level); level++; }
+    while (xp < 0 && level > 1) { level--; xp += xpNeededForLevel(level); }
+    hubState.currentLevel = level;
+    hubState.currentXp = Math.max(0, xp);
+}
+
+// Calcule l'XP d'un combat selon les règles INFERNITY (sans rien appliquer) :
+// XP normale = XP de base + étage - 1 (inclut le modificateur d'étage, exclut le bonus)
+// Bonus appliqué = min(bonus permanent débloqué au Hub, plancher(XP normale / 2))
+function computeCombatXp(difficulty, floor) {
+    const base = XP_BASE_BY_DIFFICULTY[difficulty] || 1;
+    const safeFloor = Math.max(1, parseInt(floor) || 1);
+    const normalXp = base + safeFloor - 1;
+    const modeEl = document.getElementById('xp-bonus-mode');
+    const mode = modeEl ? modeEl.value : 'hub';
+    const bonusUnlocked = mode === 'none' ? 0 : Math.min(5, Math.max(0, parseInt(hubState.xpBonus) || 0));
+    const bonusApplied = Math.min(bonusUnlocked, Math.floor(normalXp / 2));
+    return { base, floor: safeFloor, normalXp, mode, bonusUnlocked, bonusApplied, totalXp: normalXp + bonusApplied };
+}
+
+// Aperçu de la progression après un gain d'XP, sans modifier l'état
+function xpAfterGain(amount) {
+    let level = hubState.currentLevel;
+    let xp = hubState.currentXp + amount;
+    while (xp >= xpNeededForLevel(level)) { xp -= xpNeededForLevel(level); level++; }
+    return { level, xp };
+}
+
+function clearXpPreview() {
+    pendingXpGain = null;
+    const resultDiv = document.getElementById('xp-result');
+    if (resultDiv) resultDiv.innerHTML = `<div class="text-center text-stone-500 italic text-sm py-6">Paramètres modifiés : cliquez sur « Calculer l'XP » pour mettre à jour l'aperçu.</div>`;
+}
+
+// Calcule l'aperçu d'XP pour le combat sélectionné
+function calculateXp() {
+    const difficultyEl = document.getElementById('xp-difficulty');
+    const floorEl = document.getElementById('xp-floor');
+    const resultDiv = document.getElementById('xp-result');
+    if (!difficultyEl || !floorEl || !resultDiv) return;
+
+    normalizeGroupXp();
+    const difficulty = difficultyEl.value;
+    const calc = computeCombatXp(difficulty, floorEl.value);
+    pendingXpGain = calc.totalXp;
+
+    const levelBefore = hubState.currentLevel;
+    const neededBefore = xpNeededForLevel(levelBefore);
+    const after = xpAfterGain(calc.totalXp);
+    const levelsGained = after.level - levelBefore;
+
+    let bonusLine;
+    if (calc.mode === 'none') {
+        bonusLine = `Bonus permanent : non appliqué (mode « Sans bonus »).`;
+    } else if (calc.bonusUnlocked === 0) {
+        bonusLine = `Bonus permanent : aucun palier acheté au Hub (+0 XP).`;
+    } else if (calc.bonusApplied < calc.bonusUnlocked) {
+        bonusLine = `Bonus permanent du Hub : +${calc.bonusApplied} XP appliqués (plafonnés à la moitié de l'XP normale : plancher(${calc.normalXp} / 2) = ${Math.floor(calc.normalXp / 2)}, sur +${calc.bonusUnlocked} débloqués).`;
+    } else {
+        bonusLine = `Bonus permanent du Hub : +${calc.bonusApplied} XP appliqués (palier +${calc.bonusUnlocked} débloqué).`;
+    }
+
+    const levelUpBadge = levelsGained > 0
+        ? `<div class="mt-4 text-center"><span class="inline-block bg-amber-600 text-white text-xs font-black px-3 py-1.5 rounded-full shadow">🎉 Montée au niveau ${after.level} !</span></div>`
+        : '';
+
+    const applyZone = mjUnlocked
+        ? `<div class="mt-5 text-center"><button onclick="applyPendingXp()" class="bg-emerald-700 hover:bg-emerald-600 text-white px-5 py-2.5 rounded-lg text-sm font-bold shadow transition"><i class="fa-solid fa-check mr-1.5"></i> Appliquer +${calc.totalXp} XP au groupe</button></div>`
+        : `<p class="text-[11px] text-stone-500 text-center mt-4">Aperçu uniquement : activez le mode MJ pour appliquer l'XP au groupe.</p>`;
+
+    resultDiv.innerHTML = `
+        <div class="max-w-2xl mx-auto text-left">
+            <h3 class="font-bold text-white text-base mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-chart-line text-amber-400"></i> ${difficulty} — Étage ${calc.floor}
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center mb-4">
+                <div class="bg-infernal-900 border border-infernal-700 rounded-xl p-3">
+                    <p class="text-[11px] text-stone-400 uppercase tracking-wide">XP de base</p>
+                    <p class="text-xl font-bold text-amber-400">${calc.base} XP</p>
+                </div>
+                <div class="bg-infernal-900 border border-infernal-700 rounded-xl p-3">
+                    <p class="text-[11px] text-stone-400 uppercase tracking-wide">XP normale (base + étage ${calc.floor} - 1)</p>
+                    <p class="text-xl font-bold text-amber-400">${calc.normalXp} XP</p>
+                </div>
+                <div class="bg-infernal-900 border border-emerald-800/60 rounded-xl p-3">
+                    <p class="text-[11px] text-stone-400 uppercase tracking-wide">XP totale gagnée</p>
+                    <p class="text-2xl font-black text-emerald-400">+${calc.totalXp} XP</p>
+                </div>
+            </div>
+            <p class="text-xs text-stone-300 mt-2">${bonusLine}</p>
+            <p class="text-xs text-stone-400 mt-2">Avant : niveau ${levelBefore} (${hubState.currentXp} / ${neededBefore} XP) &nbsp;→&nbsp; Après : niveau ${after.level} (${after.xp} / ${xpNeededForLevel(after.level)} XP). Chaque membre du groupe reçoit la même quantité d'XP.</p>
+            ${levelUpBadge}
+            ${applyZone}
+        </div>`;
+}
+
+// Validation MJ : applique l'XP calculée au groupe (partagée par tous les personnages)
+function applyPendingXp() {
+    if (!mjUnlocked) { alert("Seul le Maître du Jeu peut appliquer l'XP au groupe."); return; }
+    if (pendingXpGain === null) { calculateXp(); if (pendingXpGain === null) return; }
+    const gained = pendingXpGain;
+    const levelBefore = hubState.currentLevel;
+    addXpToGroup(gained);
+    pendingXpGain = null;
+    saveHubState();
+
+    const resultDiv = document.getElementById('xp-result');
+    if (resultDiv) {
+        const lvlMsg = hubState.currentLevel > levelBefore
+            ? `<span class="text-amber-400 font-bold">🎉 Le groupe monte au niveau ${hubState.currentLevel} !</span>`
+            : `Le groupe reste au niveau ${hubState.currentLevel}.`;
+        resultDiv.innerHTML = `<div class="text-center py-6">
+            <div class="text-emerald-400 font-black text-lg mb-1">✅ +${gained} XP appliqués au groupe</div>
+            <p class="text-sm text-stone-300">Nouvelle progression : niveau ${hubState.currentLevel} (${hubState.currentXp} / ${xpNeededForLevel(hubState.currentLevel)} XP).</p>
+            <p class="text-sm mt-1">${lvlMsg}</p>
+        </div>`;
+    }
+}
+
+// --- GESTION MJ DE L'XP DU GROUPE ---
+function mjAdjustXpFromInput(sign) {
+    if (!mjUnlocked) return;
+    const input = document.getElementById('mj-xp-amount');
+    if (!input) return;
+    const amount = Math.abs(parseInt(input.value) || 0);
+    if (!amount) { alert("Indiquez un montant d'XP à ajouter ou à retirer."); input.focus(); return; }
+    addXpToGroup(sign * amount);
+    pendingXpGain = null;
+    saveHubState();
+    input.value = '';
+}
+
+function mjSetGroupLevelFromInput() {
+    if (!mjUnlocked) return;
+    const input = document.getElementById('mj-xp-level');
+    if (!input) return;
+    const lvl = parseInt(input.value);
+    if (isNaN(lvl) || lvl < 1) { alert("Indiquez un niveau valide (minimum 1)."); return; }
+    if (!confirm(`Fixer le niveau du groupe au niveau ${lvl} ? L'XP en cours sera remise à 0.`)) return;
+    hubState.currentLevel = lvl;
+    hubState.currentXp = 0;
+    pendingXpGain = null;
+    saveHubState();
+    input.value = '';
+}
+
+// --- RENDU DE LA BARRE D'XP DU GROUPE ---
+function renderGroupXp() {
+    normalizeGroupXp();
+    const level = hubState.currentLevel;
+    const xp = hubState.currentXp;
+    const needed = xpNeededForLevel(level);
+    const pct = Math.min(100, Math.round((xp / needed) * 100));
+
+    const levelEl = document.getElementById('group-xp-level');
+    if (levelEl) levelEl.innerText = `Niveau ${level}`;
+    const textEl = document.getElementById('group-xp-text');
+    if (textEl) textEl.innerText = `${xp} / ${needed} XP — plus que ${needed - xp} XP avant le niveau ${level + 1}`;
+    const barEl = document.getElementById('group-xp-bar-fill');
+    if (barEl) barEl.style.width = pct + '%';
+
+    // Infos sur le bonus permanent acheté au Hub (hubState.xpBonus, 0 à 5 paliers)
+    const bonus = hubState.xpBonus;
+    const cfg = (window.HUB_UPGRADES_CONFIG || []).find(u => u.key === 'xpBonus');
+    const bonusInfoEl = document.getElementById('xp-bonus-hub-info');
+    if (bonusInfoEl) {
+        if (bonus === 0) {
+            const nextCost = cfg && cfg.costs ? cfg.costs[1] : null;
+            bonusInfoEl.innerHTML = `<i class="fa-solid fa-star text-stone-500"></i> Bonus permanent du Hub : <strong class="text-stone-300">aucun acheté</strong>${nextCost ? ` (palier 1 : +1 XP — ${nextCost} PI)` : ''}.`;
+        } else {
+            const nextCost = cfg && cfg.costs ? cfg.costs[bonus + 1] : null;
+            bonusInfoEl.innerHTML = `<i class="fa-solid fa-star text-amber-400"></i> Bonus permanent du Hub : <strong class="text-amber-400">palier ${bonus}/5 (+${bonus} XP max)</strong>, plafonné à la moitié de l'XP normale.${bonus < 5 ? ` Palier suivant : +${bonus + 1} XP${nextCost ? ` (${nextCost} PI)` : ''}.` : ' <strong class="text-amber-400">Maximum atteint.</strong>'}`;
+        }
+    }
+    const hubOption = document.querySelector('#xp-bonus-mode option[value="hub"]');
+    if (hubOption) hubOption.textContent = bonus > 0 ? `Bonus du Hub (+${bonus} XP)` : 'Bonus du Hub (aucun acheté)';
+
+    // Contrôles MJ visibles uniquement en mode MJ débloqué
+    const mjControls = document.getElementById('mj-xp-controls');
+    if (mjControls) mjControls.classList.toggle('hidden', !mjUnlocked);
+    const amountInput = document.getElementById('mj-xp-amount');
+    if (amountInput) amountInput.placeholder = `XP actuel : ${xp} (niveau ${level})`;
+    const levelInput = document.getElementById('mj-xp-level');
+    if (levelInput) levelInput.placeholder = `Niveau actuel : ${level}`;
+}

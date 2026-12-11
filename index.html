@@ -111,6 +111,9 @@
                 <button onclick="switchTab('quests')" id="btn-quests" class="px-3 py-2 rounded-lg text-xs font-semibold transition-all text-stone-400 hover:text-white hover:bg-infernal-700 whitespace-nowrap">
                     <i class="fa-solid fa-scroll mr-1.5"></i>Quêtes
                 </button>
+                <button onclick="switchTab('xp')" id="btn-xp" class="px-3 py-2 rounded-lg text-xs font-semibold transition-all text-stone-400 hover:text-white hover:bg-infernal-700 whitespace-nowrap">
+                    <i class="fa-solid fa-chart-line mr-1.5"></i>XP
+                </button>
                 <button onclick="switchTab('mj')" id="btn-mj" class="px-3 py-2 rounded-lg text-xs font-semibold transition-all text-stone-400 hover:text-white hover:bg-infernal-700 border border-transparent hover:border-red-500/50 whitespace-nowrap">
                     <i class="fa-solid fa-chess-board mr-1.5"></i>Outils MJ <span id="mj-lock-icon" class="ml-1 text-xs text-amber-400"><i class="fa-solid fa-lock"></i></span>
                 </button>
@@ -447,7 +450,105 @@
             </div>
         </section>
 
-        <!-- ================= SECTION 5: OUTILS MJ ================= -->
+        <!-- ================= SECTION 5: XP CALCULATOR ================= -->
+        <section id="tab-xp" class="space-y-6 hidden">
+            <div class="bg-infernal-800/90 border border-infernal-700 rounded-2xl p-6 shadow-xl">
+                <div class="mb-6 pb-4 border-b border-infernal-700">
+                    <h2 class="text-2xl font-black text-white flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-amber-400"></i> Calculateur d'XP
+                    </h2>
+                    <p class="text-sm text-stone-400">Calculez l'XP gagnée après chaque combat selon la difficulté, l'étage et le bonus permanent du Hub. L'XP et le niveau sont partagés par tout le groupe.</p>
+                </div>
+
+                <!-- Progression du groupe (barre unique partagée) -->
+                <div class="bg-infernal-900 border border-infernal-700 rounded-xl p-5 mb-6">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                        <span id="group-xp-level" class="text-lg font-black text-white">Niveau 1</span>
+                        <span id="group-xp-text" class="text-sm text-amber-400 font-bold">0 / 5 XP</span>
+                    </div>
+                    <div class="h-4 bg-infernal-800 border border-infernal-600 rounded-full overflow-hidden">
+                        <div id="group-xp-bar-fill" class="h-full bg-gradient-to-r from-amber-600 to-amber-400 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p id="xp-bonus-hub-info" class="text-xs text-stone-400 mt-3"></p>
+                    <p class="text-[11px] text-stone-500 mt-1">Seuil de passage de niveau : niveau actuel × 5 XP. L'XP excédentaire est conservée après une montée de niveau.</p>
+                </div>
+
+                <!-- Calculateur de combat -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                    <div>
+                        <label class="block text-xs text-stone-400 mb-1">Difficulté du combat :</label>
+                        <select id="xp-difficulty" onchange="clearXpPreview()" class="w-full bg-infernal-900 border border-infernal-600 rounded-lg px-3 py-2 text-sm text-stone-200 focus:outline-none focus:border-red-500">
+                            <option value="Facile">Facile (1 XP)</option>
+                            <option value="Moyen" selected>Moyen (2 XP)</option>
+                            <option value="Difficile">Difficile (3 XP)</option>
+                            <option value="Boss">Boss (5 XP)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-stone-400 mb-1">Étage du combat :</label>
+                        <select id="xp-floor" onchange="clearXpPreview()" class="w-full bg-infernal-900 border border-infernal-600 rounded-lg px-3 py-2 text-sm text-stone-200 focus:outline-none focus:border-red-500">
+                            <option value="1">Étage 1</option>
+                            <option value="2">Étage 2</option>
+                            <option value="3">Étage 3</option>
+                            <option value="4">Étage 4</option>
+                            <option value="5">Étage 5</option>
+                            <option value="6">Étage 6</option>
+                            <option value="7">Étage 7</option>
+                            <option value="8">Étage 8</option>
+                            <option value="9">Étage 9</option>
+                            <option value="10">Étage 10</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-stone-400 mb-1">Bonus permanent XP :</label>
+                        <select id="xp-bonus-mode" onchange="clearXpPreview()" class="w-full bg-infernal-900 border border-infernal-600 rounded-lg px-3 py-2 text-sm text-stone-200 focus:outline-none focus:border-red-500">
+                            <option value="hub" selected>Bonus du Hub</option>
+                            <option value="none">Sans bonus</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button onclick="calculateXp()" class="w-full bg-amber-700 hover:bg-amber-600 text-white py-2.5 rounded-lg text-sm font-bold shadow transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-calculator"></i> Calculer l'XP
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-infernal-950 border border-infernal-700 rounded-xl p-5 min-h-[160px] mb-6">
+                    <div id="xp-result" class="text-center text-stone-500 italic text-sm py-6">
+                        Choisissez la difficulté, l'étage et le mode de bonus, puis cliquez sur « Calculer l'XP ». Le calcul est un aperçu : rien n'est appliqué au groupe tant que le MJ n'a pas validé.
+                    </div>
+                </div>
+
+                <!-- Gestion MJ de l'XP du groupe (visible uniquement en mode MJ) -->
+                <div id="mj-xp-controls" class="hidden bg-infernal-900 border border-red-800/60 rounded-xl p-5">
+                    <h3 class="font-bold text-white text-base mb-1 flex items-center gap-2">
+                        <i class="fa-solid fa-user-shield text-red-400"></i> Gestion MJ — XP du groupe
+                    </h3>
+                    <p class="text-xs text-stone-400 mb-4">Réservé au Maître du Jeu : ajoutez ou retirez de l'XP au groupe, ou fixez directement son niveau (utile pour une nouvelle run).</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-xs text-stone-400 mb-1">Montant d'XP :</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="mj-xp-amount" min="0" placeholder="Ex : 5" class="w-full bg-infernal-800 border border-infernal-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                                <button onclick="mjAdjustXpFromInput(-1)" class="bg-red-950 hover:bg-red-900 text-red-200 px-3 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap">Retirer</button>
+                                <button onclick="mjAdjustXpFromInput(1)" class="bg-emerald-950 hover:bg-emerald-900 text-emerald-300 px-3 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap">Ajouter</button>
+                            </div>
+                            <p class="text-[11px] text-stone-500 mt-1">Retirer de l'XP peut faire redescendre de niveau (minimum niveau 1, 0 XP).</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-stone-400 mb-1">Fixer le niveau du groupe :</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="mj-xp-level" min="1" placeholder="Ex : 1" class="w-full bg-infernal-800 border border-infernal-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500">
+                                <button onclick="mjSetGroupLevelFromInput()" class="bg-amber-700 hover:bg-amber-600 text-white px-3 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap">Fixer le niveau</button>
+                            </div>
+                            <p class="text-[11px] text-stone-500 mt-1">Le niveau fixé remet l'XP en cours à 0.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SECTION 6: OUTILS MJ ================= -->
         <section id="tab-mj" class="space-y-6 hidden">
             <div class="bg-infernal-800/90 border border-red-900/50 rounded-2xl p-6 shadow-xl">
                 <div class="flex flex-wrap justify-between items-center gap-4 mb-6 pb-4 border-b border-infernal-700">
