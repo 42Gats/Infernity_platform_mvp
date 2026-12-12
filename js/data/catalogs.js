@@ -1,42 +1,319 @@
 // --- CATALOGUES & BOSSES ---
 window.ROOM_TYPES = ["Combat (Facile)", "Combat (Moyen)", "Combat (Difficile)", "Mystère", "Défi", "Repos / Sanctuaire", "Salle Spéciale"];
 
-window.CATALOG_COMBATS = {
-    "Facile": [
-        "3 Dryads (600 XP)", "6 Orcs (600 XP)", "3 Animated Armors (600 XP)",
-        "3 Black Bears, 2 Brown Bears (700 XP)", "1 Goblin Boss, 10 Goblins (700 XP)",
-        "2 Ettins (2200 XP - Étage 2)", "2 Black Puddings (2200 XP - Étage 2)", "5 Ogres (2250 XP - Étage 2)"
-    ],
-    "Moyen": [
-        "3 Brown Bears, 1 Polar Bear (1050 XP)", "1 Manticore, 1 Ankheg (1150 XP)",
-        "4 Ghouls, 1 Ghast (1250 XP)", "1 Minotaur, 2 Harpies (1100 XP)",
-        "3 Wereboars (3300 XP - Étage 2)", "1 Chimera, 1 Lamia (3400 XP - Étage 2)", "1 Wyvern, 2 Griffons (3200 XP - Étage 2)"
-    ],
-    "Difficile": [
-        "2 Displacer Beasts (1400 XP)", "1 Werewolf, 1 Owlbear (1400 XP)",
-        "1 Banshee, 1 Specter (1300 XP)", "3 Gargoyles (1350 XP)", "2 Phase Spiders (1400 XP)",
-        "1 Frost Giant (3900 XP - Étage 2)", "1 Spirit Naga (3900 XP - Étage 2)", "1 T. Rex (3900 XP - Étage 2)"
-    ]
+// Combat catalog structured by floor then difficulty: CATALOG_COMBATS_BY_FLOOR[floor][difficulty].
+window.CATALOG_COMBATS_BY_FLOOR = {
+    1: {
+        "Facile": [
+            "3 Dryads (600 XP)",
+            "6 Orcs (600 XP)",
+            "3 Animated Armors (600 XP)",
+            "3 Black Bears, 2 Brown Bears (700 XP)",
+            "1 Goblin Boss, 10 Goblins (700 XP)"
+        ],
+        "Moyen": [
+            "3 Brown Bears, 1 Polar Bear (1050 XP)",
+            "1 Manticore, 1 Ankheg (1150 XP)",
+            "4 Ghouls, 1 Ghast (1250 XP)",
+            "1 Minotaur, 2 Harpies (1100 XP)",
+            "1 Hobgoblin Captain, 3 Hobgoblins (1000 XP)"
+        ],
+        "Difficile": [
+            "2 Displacer Beasts (1400 XP)",
+            "1 Werewolf, 1 Owlbear (1400 XP)",
+            "1 Banshee, 1 Specter (1300 XP)",
+            "3 Gargoyles (1350 XP)",
+            "2 Phase Spiders (1400 XP)"
+        ],
+    },
+    2: {
+        "Facile": [
+            "2 Ettins (2200 XP - Étage 2)",
+            "2 Black Puddings (2200 XP - Étage 2)",
+            "3 Mummies (2100 XP - Étage 2)",
+            "5 Ogres (2250 XP - Étage 2)",
+            "1 Troll, 1 Ogre (2250 XP - Étage 2)"
+        ],
+        "Moyen": [
+            "3 Wereboars (3300 XP - Étage 2)",
+            "1 Chimera, 1 Lamia (3400 XP - Étage 2)",
+            "1 Wyvern, 2 Griffons (3200 XP - Étage 2)",
+            "7 Gargoyles (3150 XP - Étage 2)",
+            "1 Troll, 3 Ogres (3150 XP - Étage 2)"
+        ],
+        "Difficile": [
+            "1 Frost Giant (3900 XP - Étage 2)",
+            "1 Spirit Naga (3900 XP - Étage 2)",
+            "1 T. Rex (3900 XP - Étage 2)",
+            "2 Trolls, 1 Ogre (4050 XP - Étage 2)",
+            "1 Chimera, 1 Troll (4100 XP - Étage 2)"
+        ],
+    },
+    3: {
+        "Facile": [
+            "1 Bulette, 3 Ankhegs (3150 XP - Étage 3)",
+            "1 Hill Giant, 2 Ogres (2700 XP - Étage 3)",
+            "1 Young Remorhaz, 2 Winter Wolves (3200 XP - Étage 3)",
+            "1 Oni (2900 XP - Étage 3)",
+            "3 Ettercaps, 6 Giant Spiders (2550 XP - Étage 3)"
+        ],
+        "Moyen": [
+            "1 Chimera, 2 Minotaurs (3700 XP - Étage 3)",
+            "1 Medusa, 4 Gargoyles (4100 XP - Étage 3)",
+            "2 Ettins, 4 Ogres (4000 XP - Étage 3)",
+            "6 Wights (4200 XP - Étage 3)",
+            "1 Young Green Dragon, 1 Manticore (4600 XP - Étage 3)"
+        ],
+        "Difficile": [
+            "1 Young Green Dragon, 1 Ettin (5000 XP - Étage 3)",
+            "1 Fire Giant (5000 XP - Étage 3)",
+            "1 Bone Devil (5000 XP - Étage 3)",
+            "1 Young Black Dragon, 3 Lizardfolk Shamans, 4 Lizardfolk (4650 XP - Étage 3)",
+            "1 Medusa, 1 Gorgon, 1 Basilisk (4800 XP - Étage 3)"
+        ],
+    },
+    4: {
+        "Facile": [
+            "1 Hydra, 3 Lizardfolk Shamans (5250 XP - Étage 4)",
+            "1 Stone Giant, 4 Ogres (4700 XP - Étage 4)",
+            "1 Assassin, 2 Veterans, 3 Thugs (5600 XP - Étage 4)",
+            "1 Aboleth (5900 XP - Étage 4)",
+            "3 Gorgons (5400 XP - Étage 4)"
+        ],
+        "Moyen": [
+            "1 Cloud Giant, 3 Griffons (6350 XP - Étage 4)",
+            "1 Spirit Naga, 4 Cult Fanatics (5700 XP - Étage 4)",
+            "3 Vampire Spawn, 1 Wight (6100 XP - Étage 4)",
+            "1 Abominable Yeti, 2 Polar Bears (5900 XP - Étage 4)",
+            "1 Roper, 3 Umber Hulks (7200 XP - Étage 4)"
+        ],
+        "Difficile": [
+            "1 Horned Devil (7200 XP - Étage 4)",
+            "1 Cloud Giant, 1 Stone Giant (7900 XP - Étage 4)",
+            "1 Young Blue Dragon, 1 Chimera (7300 XP - Étage 4)",
+            "2 Hydras (7800 XP - Étage 4)",
+            "1 Aboleth, 4 Merrows (7700 XP - Étage 4)"
+        ],
+    },
+    5: {
+        "Facile": [
+            "1 Young Red Dragon (5900 XP - Étage 5)",
+            "2 Mind Flayers (5800 XP - Étage 5)",
+            "1 Frost Giant, 3 Winter Wolves (6000 XP - Étage 5)",
+            "3 Trolls (5400 XP - Étage 5)",
+            "1 Orc War Chief, 8 Orogs, 6 Orcs (5300 XP - Étage 5)"
+        ],
+        "Moyen": [
+            "1 Behir (7200 XP - Étage 5)",
+            "2 Githyanki Knights (7800 XP - Étage 5)",
+            "1 Stone Golem, 4 Animated Armors (6700 XP - Étage 5)",
+            "3 Vrocks (6900 XP - Étage 5)",
+            "4 Wraiths (7200 XP - Étage 5)"
+        ],
+        "Difficile": [
+            "1 Behir, 1 Chimera (9500 XP - Étage 5)",
+            "1 Aboleth, 1 Mind Flayer (8800 XP - Étage 5)",
+            "1 Fire Giant, 6 Hell Hounds (9200 XP - Étage 5)",
+            "4 Vrocks (9200 XP - Étage 5)",
+            "1 Deva, 2 Gladiators (9500 XP - Étage 5)"
+        ],
+    },
+    6: {
+        "Facile": [
+            "1 Efreeti, 3 Azers (8550 XP - Étage 6)",
+            "1 Remorhaz, 2 Winter Wolves (8600 XP - Étage 6)",
+            "1 Roc, 3 Giant Eagles (7800 XP - Étage 6)",
+            "1 Gynosphinx, 2 Mummies (8600 XP - Étage 6)",
+            "1 Fire Giant, 2 Salamanders (8600 XP - Étage 6)"
+        ],
+        "Moyen": [
+            "4 Mind Flayers (11600 XP - Étage 6)",
+            "1 Vampire, 2 Vampire Spawn (13600 XP - Étage 6)",
+            "1 Storm Giant, 5 Griffons (12250 XP - Étage 6)",
+            "5 Cyclopes (11500 XP - Étage 6)",
+            "1 Frost Giant, 1 Abominable Yeti, 2 Winter Wolves (10300 XP - Étage 6)"
+        ],
+        "Difficile": [
+            "1 Beholder, 5 Spectators (13500 XP - Étage 6)",
+            "1 Vampire, 3 Wraiths, 1 Wight (16100 XP - Étage 6)",
+            "1 Rakshasa, 1 Assassin, 2 Veterans (15300 XP - Étage 6)",
+            "1 Efreeti, 3 Salamanders (12600 XP - Étage 6)",
+            "1 Storm Giant, 1 Fire Giant (15000 XP - Étage 6)"
+        ],
+    },
+    7: {
+        "Facile": [
+            "1 Adult White Dragon, 2 Winter Wolves (11400 XP - Étage 7)",
+            "1 Purple Worm (13000 XP - Étage 7)",
+            "1 Stone Golem, 1 Clay Golem (10900 XP - Étage 7)",
+            "6 Trolls (10800 XP - Étage 7)",
+            "1 Cloud Giant, 1 Fire Giant, 1 Hill Giant (11800 XP - Étage 7)"
+        ],
+        "Moyen": [
+            "1 Rakshasa, 2 Mages (14600 XP - Étage 7)",
+            "1 Mummy Lord, 2 Mummies (14400 XP - Étage 7)",
+            "1 Marilith (15000 XP - Étage 7)",
+            "1 Adult Green Dragon (13000 XP - Étage 7)",
+            "4 Hydras (15600 XP - Étage 7)"
+        ],
+        "Difficile": [
+            "1 Adult Blue Dragon (15000 XP - Étage 7)",
+            "1 Nalfeshnee, 2 Vrocks, 1 Barlgura (16400 XP - Étage 7)",
+            "1 Horned Devil, 1 Ice Devil (18700 XP - Étage 7)",
+            "1 Death Tyrant, 5 Spectators (15000 XP - Étage 7)",
+            "1 Adult Black Dragon, 1 Young Black Dragon (14400 XP - Étage 7)"
+        ],
+    },
+    8: {
+        "Facile": [
+            "1 Adult Brass Dragon, 2 Mummies (11400 XP - Étage 8)",
+            "1 Ice Devil (11500 XP - Étage 8)",
+            "2 Fire Giants, 3 Hell Hounds (12100 XP - Étage 8)",
+            "2 Bone Devils, 2 Barbed Devils (13600 XP - Étage 8)",
+            "2 Remorhazes (14400 XP - Étage 8)"
+        ],
+        "Moyen": [
+            "1 Adult Bronze Dragon, 2 Merrows (13900 XP - Étage 8)",
+            "1 Adult Copper Dragon, 2 Invisible Stalkers (16100 XP - Étage 8)",
+            "1 Mummy Lord, 2 Wraiths (16600 XP - Étage 8)",
+            "2 Cloud Giants, 3 Hill Giants (15400 XP - Étage 8)",
+            "3 Treants (15000 XP - Étage 8)"
+        ],
+        "Difficile": [
+            "1 Dragon Turtle, 4 Merrows (19800 XP - Étage 8)",
+            "1 Androsphinx, 2 Mummies (19400 XP - Étage 8)",
+            "1 Goristro, 2 Barbed Devils (21600 XP - Étage 8)",
+            "1 Adult Gold Dragon (18000 XP - Étage 8)",
+            "1 Storm Giant, 1 Fire Giant, 1 Frost Giant (18900 XP - Étage 8)"
+        ],
+    },
+    9: {
+        "Facile": [
+            "1 Adult Red Dragon (18000 XP - Étage 9)",
+            "1 Ice Devil, 5 Bearded Devils (15000 XP - Étage 9)",
+            "1 Purple Worm, 2 Umber Hulks (16600 XP - Étage 9)",
+            "1 Iron Golem (15000 XP - Étage 9)",
+            "4 Hezrous (15600 XP - Étage 9)"
+        ],
+        "Moyen": [
+            "1 Adult Gold Dragon, 1 Young Gold Dragon (23900 XP - Étage 9)",
+            "1 Adult White Dragon, 1 Remorhaz, 1 Frost Giant (21100 XP - Étage 9)",
+            "2 Nalfeshnees (20000 XP - Étage 9)",
+            "2 Storm Giants (20000 XP - Étage 9)",
+            "1 Pit Fiend, 6 Imps (26200 XP - Étage 9)"
+        ],
+        "Difficile": [
+            "1 Balor, 4 Vrocks (31200 XP - Étage 9)",
+            "2 Horned Devils, 1 Ice Devil (25900 XP - Étage 9)",
+            "1 Dragon Turtle, 1 Storm Giant (28000 XP - Étage 9)",
+            "1 Androsphinx, 1 Gynosphinx (25200 XP - Étage 9)",
+            "1 Adult Gold Dragon, 1 Adult Silver Dragon (33000 XP - Étage 9)"
+        ],
+    },
+    10: {
+        "Facile": [
+            "1 Death Knight (18000 XP - Étage 10)",
+            "1 Adult Blue Dragon, 2 Wyverns (19600 XP - Étage 10)",
+            "10 Vampire Spawn (18000 XP - Étage 10)",
+            "3 Fire Giants, 3 Hell Hounds (17100 XP - Étage 10)",
+            "1 Marilith, 2 Barlguras (18600 XP - Étage 10)"
+        ],
+        "Moyen": [
+            "1 Lich (33000 XP - Étage 10)",
+            "1 Balor, 3 Barlguras (27400 XP - Étage 10)",
+            "1 Pit Fiend, 3 Barbed Devils (30400 XP - Étage 10)",
+            "1 Ancient Brass Dragon, 1 Young Brass Dragon (27300 XP - Étage 10)",
+            "1 Goristro, 1 Glabrezu, 1 Hezrou (26900 XP - Étage 10)"
+        ],
+        "Difficile": [
+            "1 Solar, 1 Deva (38900 XP - Étage 10)",
+            "1 Pit Fiend, 2 Horned Devils (39400 XP - Étage 10)",
+            "1 Balor, 1 Marilith (37000 XP - Étage 10)",
+            "1 Death Knight, 8 Wraiths (32400 XP - Étage 10)",
+            "1 Ancient White Dragon, 1 Adult White Dragon (35000 XP - Étage 10)"
+        ],
+    },
 };
+
+// Flat alias kept for compatibility: each entry is tagged with its floor (explicit " - Étage N" when N > 1).
+window.CATALOG_COMBATS = {};
+for (const d of ["Facile", "Moyen", "Difficile"]) {
+    window.CATALOG_COMBATS[d] = [];
+    for (let f = 1; f <= 10; f++) {
+        for (const entry of window.CATALOG_COMBATS_BY_FLOOR[f][d]) {
+            const tagged = (f > 1 && entry.indexOf("Étage " + f) === -1) ? entry + " - Étage " + f : entry;
+            window.CATALOG_COMBATS[d].push(tagged);
+        }
+    }
+}
 
 window.CATALOG_DEFIS = [
     "Défi 1 : Le Pont des Cendres et de la Rouille (Agilité / Dextérité DD 12)",
     "Défi 2 : Le Siphon Temporel des Arcanes (Sacrifice de 3 PV max permanent)",
     "Défi 3 : Le Tribunal des Murmures et du Tribut (Tribut de 4 PI remboursé à 8 PI si succès)",
     "Défi 4 : Le Labyrinthe des Lames Silencieuses (Sacrifice d'un objet/arme magique)",
-    "Défi 5 : L'Autel du Pacte Sanguin Majeur (Personnage gravement blessé requis)"
+    "Défi 5 : L'Autel du Pacte Sanguin Majeur (Personnage gravement blessé requis)",
+    "Défi 6 : La Porte des Âmes et des Deniers (Pari de 5 PI doublé à 10 PI si succès)",
+    "Défi 7 : La Forge d'Obsidienne Instable (Force / Dextérité DD 12)",
+    "Défi 8 : Le Puits des Illusions Voraces (Sacrifice d'un objet magique mineur ou d'une potion de soin supérieure)",
+    "Défi 9 : La Crypte des Chuchotements de Cristal (Tribut de 3 PI remboursé si succès)",
+    "Défi 10 : Le Pendule du Jugement Inexorable (Sacrifice de 3 PV max permanent)",
+    "Défi 11 : Le Monolithe des Vents Lacérants (Force / Sagesse DD 17)",
+    "Défi 12 : Les Chambres de Résonance Abyssale (Sacrifice de 6 PV actuels et 3 PV max)",
+    "Défi 13 : Le Tombeau des Saphirs Gelés (Tribut de 2 PI remboursé si succès)",
+    "Défi 14 : L'Épreuve de l'Œil Solaire (Sacrifice d'un bouclier ou d'un miroir de verre)",
+    "Défi 15 : Le Sépulcre des Chaînes Runiques (4 PI remboursées si succès + 3 PV max d'équipe perdus)",
+    "Défi 16 : L'Arche des Illusions Funestes (5 PV max + tribut de 6 PI remboursé à 12 PI si succès)",
+    "Défi 17 : L'Oculus du Jugement Absolu (Sacrifice d'un Artefact rare)",
+    "Défi 18 : Le Carrefour des Chemins Souterrains (Sagesse / Intelligence DD 12)",
+    "Défi 19 : Le Brasero des Serments Brisés (1 PI par personnage, doublée si succès)",
+    "Défi 20 : La Bascule des Poids Malsains (Sacrifice de 8 PV actuels)",
+    "Défi 21 : L'Autel des Souvenirs Flétris (Sacrifice d'une potion de soin majeure ou d'un parchemin de niveau 2)",
+    "Défi 22 : Le Cloître des Échos Enchaînés (Sagesse / Constitution DD 16)",
+    "Défi 23 : La Porte des Vœux Sanglants (Sacrifice de 4 PV max permanent)",
+    "Défi 24 : Le Gouffre des Pièces Trompeuses (Tribut de 8 PI remboursé à 12 PI si succès)",
+    "Défi 25 : La SdV des Miroirs Brisés (Dextérité / Sagesse DD 17)",
+    "Défi 26 : L'Enclume des Âmes Fortes (Sacrifice de 5 PV actuels et d'une arme magique rare)",
+    "Défi 27 : Le Sanctuaire des Trois Grâces d'Airain (Tribut de 2 PI remboursé si succès)",
+    "Défi 28 : La Passerelle des Vents Ignobles (Dextérité / Force DD 13)",
+    "Défi 29 : Le Tombeau des Runes Oubliées (Sacrifice d'une potion ou d'un parchemin)",
+    "Défi 30 : La SdV des Chaînes Inoxydables (Sacrifice de 6 PV actuels)",
+    "Défi 31 : L'Autel des Lamentations Célestes (Tribut de 5 PI remboursé à 10 PI si succès)",
+    "Défi 32 : Le Monolithe des Sables Rouges (Constitution / Intelligence DD 18)",
+    "Défi 33 : La Crypte des Sœurs de Pierre (Sacrifice de 5 PV max permanent)",
+    "Défi 34 : Le Sépulcre des Illusions Royales (Intelligence / Sagesse DD 15)",
+    "Défi 35 : L'Autel du Sang Versé (Sacrifice de 10 PV actuels)"
 ];
 
 window.CATALOG_MYSTERES = [
+    // Classes
     "Mystère Classe : La Guilde des Ombres (Déblocage Rogue / Cible de Guilde)",
     "Mystère Classe : L'Arène des Terres Sauvages (Déblocage Barbarian)",
     "Mystère Classe : Le Cabaret des Illusions (Déblocage Bard)",
     "Mystère Classe : Le Sanctuaire des Étoiles Fuyantes (Déblocage Clerc)",
     "Mystère Classe : Le Bosquet Primordial (Déblocage Druid)",
+    "Mystère Classe : Le Temple du Poing Silencieux (Déblocage Monk)",
+    "Mystère Classe : La Citadelle du Serment Sacré (Déblocage Paladin)",
+    "Mystère Classe : La Loge des Trappeurs de l'Ombre (Déblocage Ranger)",
+    "Mystère Classe : La Faille du Sang Magique (Déblocage Sorcerer)",
+    "Mystère Classe : L'Académie de Guerre (Déblocage Tactician)",
+    "Mystère Classe : Le Pacte des Abysses Oubliés (Déblocage Warlock)",
+    "Mystère Classe : La Tour des Arcanes Stagnants (Déblocage Wizard)",
+    // Races
     "Mystère Race : L'Autel de l'Aube Céleste (Déblocage Aasimar)",
     "Mystère Race : La Caverne des Braises Éternelles (Déblocage Dragonborn)",
     "Mystère Race : La Forge Profonde des Ancêtres (Déblocage Dwarf)",
-    "Mystère Race : La Canopée des Murmures Éternels (Déblocage Elf)"
+    "Mystère Race : La Canopée des Murmures Éternels (Déblocage Elf)",
+    "Mystère Race : L'Atelier des Mécanismes Oubliés (Déblocage Gnome)",
+    "Mystère Race : Le Pic des Géants Givrés (Déblocage Goliath)",
+    "Mystère Race : Le Terrier Joyeux (Déblocage Halfling)",
+    "Mystère Race : Le Campement de la Horde de Fer (Déblocage Orc)",
+    "Mystère Race : Le Cercle des Cendres Infernales (Déblocage Tiefling)",
+    // Compagnons
+    "Mystère Compagnon : Le Perchoir du Guetteur Solitaire (Déblocage Bawky - L'Éclaireur)",
+    "Mystère Compagnon : L'Infirmerie de la Clairière Souterraine (Déblocage Néli - Le Soigneur)",
+    "Mystère Compagnon : L'Ancienne Forge Abandonnée (Déblocage Morith - Le Forgeron)",
+    "Mystère Compagnon : La Tente de Jeu Clandestine (Déblocage Kruglo - Le Tricheur)"
 ];
 
 window.CATALOG_SPECIALES = [
