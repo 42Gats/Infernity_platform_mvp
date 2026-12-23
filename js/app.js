@@ -247,6 +247,23 @@ function confirmEndRun() {
     saveHubState();
 }
 
+// Les sauvegardes anciennes référencent artefacts/passifs par NOM.
+// On les convertit en ids stables (art_001, pas_001...) au chargement,
+// pour qu'un renommage futur ne casse plus les sauvegardes.
+function migrateNamesToIds() {
+    const toIds = (list, catalog) => [...new Set((list || []).map(entry => {
+        if (catalog.some(i => i.id === entry)) return entry;
+        const found = catalog.find(i => i.name === entry);
+        return found ? found.id : entry; // inconnu : conservé tel quel
+    }))];
+    hubState.foundArtifacts = toIds(hubState.foundArtifacts, window.ALL_ARTIFACTS || []);
+    hubState.unlockedArtifacts = toIds(hubState.unlockedArtifacts, window.ALL_ARTIFACTS || []);
+    hubState.selectedArtifacts = toIds(hubState.selectedArtifacts, window.ALL_ARTIFACTS || []);
+    hubState.foundPassives = toIds(hubState.foundPassives, window.ALL_PASSIVES || []);
+    hubState.purchasedPassives = toIds(hubState.purchasedPassives, window.ALL_PASSIVES || []);
+    hubState.selectedPassives = toIds(hubState.selectedPassives, window.ALL_PASSIVES || []);
+}
+
 function loadState() {
     const saved = localStorage.getItem('infernity_state_v5');
     if (saved) {
@@ -254,6 +271,7 @@ function loadState() {
     }
     normalizeGroupXp();
     normalizeRerolls();
+    migrateNamesToIds();
     if (!hubState.activeRunQuests || hubState.activeRunQuests.length === 0) {
         mjRollRunQuestsInternal();
     }
@@ -563,8 +581,8 @@ function renderCodex() {
     const filtered = list.filter(item => rarity === 'all' || item.rarity === rarity);
     filtered.forEach(item => {
         const isArtifact = type === 'artifacts';
-        const isFound = isArtifact ? hubState.foundArtifacts.includes(item.name) : hubState.foundPassives.includes(item.name);
-        const isUnlocked = isArtifact ? hubState.unlockedArtifacts.includes(item.name) : hubState.purchasedPassives.includes(item.name);
+        const isFound = isArtifact ? hubState.foundArtifacts.includes(item.id) : hubState.foundPassives.includes(item.id);
+        const isUnlocked = isArtifact ? hubState.unlockedArtifacts.includes(item.id) : hubState.purchasedPassives.includes(item.id);
         const card = document.createElement('div');
         card.className = `border rounded-xl p-4 flex flex-col justify-between ${isFound || isUnlocked ? 'bg-infernal-900/90 border-infernal-700' : 'bg-infernal-900/40 border-infernal-800 opacity-75'}`;
         if (!isFound && !isUnlocked && !mjUnlocked) {
@@ -582,37 +600,36 @@ function renderClientCodexStatus(isArtifact, isFound, isUnlocked) {
     return `<span class="text-stone-500">Inconnu</span>`;
 }
 function renderMjCodexAction(item, isArtifact, isFound, isUnlocked) {
-    const safeName = item.name.replace(/'/g, "\\'");
-    if (isArtifact) return `<div class="flex gap-1 items-center"><button onclick="mjToggleFoundArtifact('${safeName}')" class="px-2 py-1 rounded text-[10px] font-bold ${isFound ? 'bg-amber-900 text-amber-200' : 'bg-stone-700 text-stone-300'}">${isFound ? 'Trouvé ✅' : 'Marquer Trouvé'}</button><button onclick="mjToggleArtifact('${safeName}')" class="px-2 py-1 rounded text-[10px] font-bold ${isUnlocked ? 'bg-emerald-900 text-emerald-200' : 'bg-stone-800 text-stone-400'}">${isUnlocked ? 'Sacrifié (Débloqué) ✅' : 'Valider Sacrifice'}</button></div>`;
-    else return `<div class="flex gap-1 items-center"><button onclick="mjToggleFoundPassive('${safeName}')" class="px-2 py-1 rounded text-[10px] font-bold ${isFound ? 'bg-amber-900 text-amber-200' : 'bg-stone-700 text-stone-300'}">${isFound ? 'Découvert ✅' : 'Marquer Découvert'}</button><button onclick="mjBuyPassive('${safeName}', ${item.unlockCost})" class="px-2 py-1 rounded text-[10px] font-bold ${isUnlocked ? 'bg-emerald-900 text-emerald-200' : 'bg-stone-800 text-stone-400'}">${isUnlocked ? 'Acheté Hub ✅' : 'Acheter (' + item.unlockCost + ' PI)'}</button></div>`;
+    if (isArtifact) return `<div class="flex gap-1 items-center"><button onclick="mjToggleFoundArtifact('${item.id}')" class="px-2 py-1 rounded text-[10px] font-bold ${isFound ? 'bg-amber-900 text-amber-200' : 'bg-stone-700 text-stone-300'}">${isFound ? 'Trouvé ✅' : 'Marquer Trouvé'}</button><button onclick="mjToggleArtifact('${item.id}')" class="px-2 py-1 rounded text-[10px] font-bold ${isUnlocked ? 'bg-emerald-900 text-emerald-200' : 'bg-stone-800 text-stone-400'}">${isUnlocked ? 'Sacrifié (Débloqué) ✅' : 'Valider Sacrifice'}</button></div>`;
+    else return `<div class="flex gap-1 items-center"><button onclick="mjToggleFoundPassive('${item.id}')" class="px-2 py-1 rounded text-[10px] font-bold ${isFound ? 'bg-amber-900 text-amber-200' : 'bg-stone-700 text-stone-300'}">${isFound ? 'Découvert ✅' : 'Marquer Découvert'}</button><button onclick="mjBuyPassive('${item.id}', ${item.unlockCost})" class="px-2 py-1 rounded text-[10px] font-bold ${isUnlocked ? 'bg-emerald-900 text-emerald-200' : 'bg-stone-800 text-stone-400'}">${isUnlocked ? 'Acheté Hub ✅' : 'Acheter (' + item.unlockCost + ' PI)'}</button></div>`;
 }
-function mjToggleFoundArtifact(name) { const i = hubState.foundArtifacts.indexOf(name); if (i > -1) hubState.foundArtifacts.splice(i, 1); else hubState.foundArtifacts.push(name); saveHubState(); }
-function mjToggleArtifact(name) { const i = hubState.unlockedArtifacts.indexOf(name); if (i > -1) hubState.unlockedArtifacts.splice(i, 1); else { hubState.unlockedArtifacts.push(name); if (!hubState.foundArtifacts.includes(name)) hubState.foundArtifacts.push(name); } saveHubState(); }
-function mjToggleFoundPassive(name) { const i = hubState.foundPassives.indexOf(name); if (i > -1) hubState.foundPassives.splice(i, 1); else hubState.foundPassives.push(name); saveHubState(); }
-function mjBuyPassive(name, cost) { const i = hubState.purchasedPassives.indexOf(name); if (i > -1) { hubState.coins += cost; hubState.purchasedPassives.splice(i, 1); } else { if (hubState.coins < cost) { alert("PI insuffisantes !"); return; } hubState.coins -= cost; hubState.purchasedPassives.push(name); if (!hubState.foundPassives.includes(name)) hubState.foundPassives.push(name); } saveHubState(); }
+function mjToggleFoundArtifact(id) { const i = hubState.foundArtifacts.indexOf(id); if (i > -1) hubState.foundArtifacts.splice(i, 1); else hubState.foundArtifacts.push(id); saveHubState(); }
+function mjToggleArtifact(id) { const i = hubState.unlockedArtifacts.indexOf(id); if (i > -1) hubState.unlockedArtifacts.splice(i, 1); else { hubState.unlockedArtifacts.push(id); if (!hubState.foundArtifacts.includes(id)) hubState.foundArtifacts.push(id); } saveHubState(); }
+function mjToggleFoundPassive(id) { const i = hubState.foundPassives.indexOf(id); if (i > -1) hubState.foundPassives.splice(i, 1); else hubState.foundPassives.push(id); saveHubState(); }
+function mjBuyPassive(id, cost) { const i = hubState.purchasedPassives.indexOf(id); if (i > -1) { hubState.coins += cost; hubState.purchasedPassives.splice(i, 1); } else { if (hubState.coins < cost) { alert("PI insuffisantes !"); return; } hubState.coins -= cost; hubState.purchasedPassives.push(id); if (!hubState.foundPassives.includes(id)) hubState.foundPassives.push(id); } saveHubState(); }
 
 // --- SIMULATEUR DE LOADOUT ---
 function renderLoadoutSelectors() {
     const artContainer = document.getElementById('loadout-artifacts-list');
     if (!artContainer) return;
     artContainer.innerHTML = '';
-    const availableArts = window.ALL_ARTIFACTS.filter(a => hubState.unlockedArtifacts.includes(a.name));
+    const availableArts = window.ALL_ARTIFACTS.filter(a => hubState.unlockedArtifacts.includes(a.id));
     if (availableArts.length === 0) artContainer.innerHTML = `<div class="text-stone-500 text-xs italic text-center py-2">Aucun artefact débloqué par sacrifice permanent.</div>`;
-    else availableArts.forEach(art => { const sel = hubState.selectedArtifacts.includes(art.name); const div = document.createElement('div'); div.className = `p-2.5 rounded-lg border flex justify-between items-center text-xs ${sel ? 'bg-infernal-700/60 border-purple-500/50 text-white' : 'bg-infernal-900 border-infernal-700 text-stone-400'}`; div.innerHTML = `<div><span class="font-bold">${art.name}</span> <span class="text-[10px] text-purple-300">(${art.rarity})</span><p class="text-[11px] text-stone-300 mt-0.5">${art.effect}</p></div><button onclick="toggleArtifact('${art.name.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded text-xs font-semibold ${sel ? 'bg-red-900 hover:bg-red-800 text-white' : 'bg-infernal-600 hover:bg-infernal-500 text-stone-200'}">${sel ? 'Retirer' : 'Équiper'}</button>`; artContainer.appendChild(div); });
+    else availableArts.forEach(art => { const sel = hubState.selectedArtifacts.includes(art.id); const div = document.createElement('div'); div.className = `p-2.5 rounded-lg border flex justify-between items-center text-xs ${sel ? 'bg-infernal-700/60 border-purple-500/50 text-white' : 'bg-infernal-900 border-infernal-700 text-stone-400'}`; div.innerHTML = `<div><span class="font-bold">${art.name}</span> <span class="text-[10px] text-purple-300">(${art.rarity})</span><p class="text-[11px] text-stone-300 mt-0.5">${art.effect}</p></div><button onclick="toggleArtifact('${art.id}')" class="px-2.5 py-1 rounded text-xs font-semibold ${sel ? 'bg-red-900 hover:bg-red-800 text-white' : 'bg-infernal-600 hover:bg-infernal-500 text-stone-200'}">${sel ? 'Retirer' : 'Équiper'}</button>`; artContainer.appendChild(div); });
     document.getElementById('selected-artifacts-count').innerText = hubState.selectedArtifacts.length;
     document.getElementById('max-artifact-slots-label').innerText = hubState.artifactSlots;
 
     const passContainer = document.getElementById('loadout-passives-list');
     passContainer.innerHTML = '';
-    let currentCost = 0; hubState.selectedPassives.forEach(n => { const p = window.ALL_PASSIVES.find(i => i.name === n); if (p) currentCost += p.cost; });
-    const availablePassives = window.ALL_PASSIVES.filter(p => hubState.purchasedPassives.includes(p.name));
+    let currentCost = 0; hubState.selectedPassives.forEach(n => { const p = window.ALL_PASSIVES.find(i => i.id === n); if (p) currentCost += p.cost; });
+    const availablePassives = window.ALL_PASSIVES.filter(p => hubState.purchasedPassives.includes(p.id));
     if (availablePassives.length === 0) passContainer.innerHTML = `<div class="text-stone-500 text-xs italic text-center py-2">Aucun passif acheté définitivement au Hub.</div>`;
-    else availablePassives.forEach(pas => { const sel = hubState.selectedPassives.includes(pas.name); const div = document.createElement('div'); div.className = `p-2.5 rounded-lg border flex justify-between items-center text-xs ${sel ? 'bg-infernal-700/60 border-blue-500/50 text-white' : 'bg-infernal-900 border-infernal-700 text-stone-400'}`; div.innerHTML = `<div><span class="font-bold">${pas.name}</span> <span class="text-[10px] text-blue-300">(${pas.rarity} - ${pas.cost} pt${pas.cost>1?'s':''})</span><p class="text-[11px] text-stone-300 mt-0.5">${pas.effect}</p></div><button onclick="togglePassive('${pas.name.replace(/'/g, "\\'")}', ${pas.cost})" class="px-2.5 py-1 rounded text-xs font-semibold ${sel ? 'bg-red-900 hover:bg-red-800 text-white' : 'bg-infernal-600 hover:bg-infernal-500 text-stone-200'}">${sel ? 'Retirer' : 'Activer'}</button>`; passContainer.appendChild(div); });
+    else availablePassives.forEach(pas => { const sel = hubState.selectedPassives.includes(pas.id); const div = document.createElement('div'); div.className = `p-2.5 rounded-lg border flex justify-between items-center text-xs ${sel ? 'bg-infernal-700/60 border-blue-500/50 text-white' : 'bg-infernal-900 border-infernal-700 text-stone-400'}`; div.innerHTML = `<div><span class="font-bold">${pas.name}</span> <span class="text-[10px] text-blue-300">(${pas.rarity} - ${pas.cost} pt${pas.cost>1?'s':''})</span><p class="text-[11px] text-stone-300 mt-0.5">${pas.effect}</p></div><button onclick="togglePassive('${pas.id}', ${pas.cost})" class="px-2.5 py-1 rounded text-xs font-semibold ${sel ? 'bg-red-900 hover:bg-red-800 text-white' : 'bg-infernal-600 hover:bg-infernal-500 text-stone-200'}">${sel ? 'Retirer' : 'Activer'}</button>`; passContainer.appendChild(div); });
     document.getElementById('selected-passives-cost').innerText = currentCost;
     document.getElementById('max-passive-budget-label').innerText = hubState.passiveBudget;
 }
-function toggleArtifact(name) { const i = hubState.selectedArtifacts.indexOf(name); if (i > -1) hubState.selectedArtifacts.splice(i, 1); else { if (hubState.selectedArtifacts.length >= hubState.artifactSlots) { alert(`Limite atteinte ! Votre Hub autorise seulement ${hubState.artifactSlots} emplacement(s).`); return; } hubState.selectedArtifacts.push(name); } saveHubState(); }
-function togglePassive(name, cost) { const i = hubState.selectedPassives.indexOf(name); if (i > -1) hubState.selectedPassives.splice(i, 1); else { let cc = 0; hubState.selectedPassives.forEach(n => { const p = window.ALL_PASSIVES.find(i => i.name === n); if (p) cc += p.cost; }); if (cc + cost > hubState.passiveBudget) { alert(`Budget insuffisant ! Votre budget de passifs est de ${hubState.passiveBudget} points.`); return; } hubState.selectedPassives.push(name); } saveHubState(); }
+function toggleArtifact(id) { const i = hubState.selectedArtifacts.indexOf(id); if (i > -1) hubState.selectedArtifacts.splice(i, 1); else { if (hubState.selectedArtifacts.length >= hubState.artifactSlots) { alert(`Limite atteinte ! Votre Hub autorise seulement ${hubState.artifactSlots} emplacement(s).`); return; } hubState.selectedArtifacts.push(id); } saveHubState(); }
+function togglePassive(id, cost) { const i = hubState.selectedPassives.indexOf(id); if (i > -1) hubState.selectedPassives.splice(i, 1); else { let cc = 0; hubState.selectedPassives.forEach(n => { const p = window.ALL_PASSIVES.find(i => i.id === n); if (p) cc += p.cost; }); if (cc + cost > hubState.passiveBudget) { alert(`Budget insuffisant ! Votre budget de passifs est de ${hubState.passiveBudget} points.`); return; } hubState.selectedPassives.push(id); } saveHubState(); }
 
 // --- NAVIGATION & AUTH MJ ---
 function switchTab(tabId) {
@@ -1106,8 +1123,8 @@ function rollLootByRarity() {
 
     if (pool.length) {
         won = pool[Math.floor(Math.random() * pool.length)];
-        if (!hubState.foundArtifacts.includes(won.name)) {
-            hubState.foundArtifacts.push(won.name);
+        if (!hubState.foundArtifacts.includes(won.id)) {
+            hubState.foundArtifacts.push(won.id);
             saveHubState();
         }
     }
@@ -1176,7 +1193,7 @@ function rollLootRoulette() {
     const rarity = pickRarity(ref[1], ref[10], floor);
     let won = null;
     const pool = window.ALL_ARTIFACTS.filter(a => a.rarity === rarity);
-    if (pool.length) { won = pool[Math.floor(Math.random() * pool.length)]; if (!hubState.foundArtifacts.includes(won.name)) { hubState.foundArtifacts.push(won.name); saveHubState(); } }
+    if (pool.length) { won = pool[Math.floor(Math.random() * pool.length)]; if (!hubState.foundArtifacts.includes(won.id)) { hubState.foundArtifacts.push(won.id); saveHubState(); } }
 
     // Construire la piste : 35 items, le gagnant sera exactement au centre (index 17)
     const CENTER_INDEX = 17;
@@ -1245,8 +1262,8 @@ function rollBossPassives() {
     setTimeout(() => {
         let h = `<div class="w-full"><div class="text-center mb-4"><span class="text-xs font-bold text-amber-400 uppercase tracking-wider">🏆 Coffre Ouvert ! (Rareté : <span class="text-white">${rarity}</span>)</span><p class="text-xs text-stone-300 mt-1">Choisissez l'un des 3 passifs :</p></div><div class="grid grid-cols-1 md:grid-cols-3 gap-4">`;
         picks.forEach(p => {
-            const safeName = p.name.replace(/'/g, "\\'");
-            h += `<div class="bg-infernal-900 border ${borderStyle(p.rarity)} rounded-xl p-4 flex flex-col justify-between shadow-xl hover:scale-105 transition"><div><div class="flex justify-between items-start mb-2"><span class="font-bold text-white text-sm">${p.name}</span><span class="text-[10px] px-2 py-0.5 rounded border ${badgeStyle(p.rarity)}">${p.rarity}</span></div><p class="text-xs text-stone-300 mb-4">${p.effect}</p></div><div class="pt-3 border-t border-infernal-800 flex justify-between items-center text-xs"><span class="text-stone-400">Budget : ${p.cost} pt(s)</span><button onclick="chooseBossPassive('${safeName}')" class="bg-amber-700 hover:bg-amber-600 text-white px-3 py-1 rounded text-xs font-bold transition">Prendre</button></div></div>`;
+
+            h += `<div class="bg-infernal-900 border ${borderStyle(p.rarity)} rounded-xl p-4 flex flex-col justify-between shadow-xl hover:scale-105 transition"><div><div class="flex justify-between items-start mb-2"><span class="font-bold text-white text-sm">${p.name}</span><span class="text-[10px] px-2 py-0.5 rounded border ${badgeStyle(p.rarity)}">${p.rarity}</span></div><p class="text-xs text-stone-300 mb-4">${p.effect}</p></div><div class="pt-3 border-t border-infernal-800 flex justify-between items-center text-xs"><span class="text-stone-400">Budget : ${p.cost} pt(s)</span><button onclick="chooseBossPassive('${p.id}')" class="bg-amber-700 hover:bg-amber-600 text-white px-3 py-1 rounded text-xs font-bold transition">Prendre</button></div></div>`;
         });
         h += `</div><div class="text-center mt-6"><button onclick="rollBossPassives()" class="bg-infernal-700 hover:bg-infernal-600 text-stone-300 px-4 py-2 rounded-lg text-xs font-bold transition">Relancer coffre</button></div></div>`;
         box.innerHTML = h;
@@ -1256,12 +1273,13 @@ function rollBossPassives() {
 // Appelé quand le joueur choisit un des 3 passifs du coffre de boss.
 // Le coffre se referme sur le choix : aucun nouveau tirage automatique.
 // (Le MJ peut toujours rouvrir un coffre manuellement s'il le souhaite.)
-function chooseBossPassive(name) {
-    if (!hubState.foundPassives.includes(name)) {
-        hubState.foundPassives.push(name);
+function chooseBossPassive(id) {
+    if (!hubState.foundPassives.includes(id)) {
+        hubState.foundPassives.push(id);
         saveHubState();
     }
-    const passive = (window.ALL_PASSIVES || []).find(p => p.name === name);
+    const passive = (window.ALL_PASSIVES || []).find(p => p.id === id);
+    const name = passive ? passive.name : id;
     const box = document.getElementById('loot-animation-container');
     if (box) {
         box.innerHTML = `<div class="text-center" style="animation: bounceLimited 1.5s ease-out 3;">
