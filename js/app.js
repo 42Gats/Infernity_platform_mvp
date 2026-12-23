@@ -34,10 +34,11 @@ let lootAnimating = false; // Verrou anti-double-clic pour la roulette
 
 let dungeonMapState = {
     currentFloor: 1,
-    currentNodeIndex: 1,
-    unlockedMaxNode: 1,
-    scoutVisibleNodes: 1, // Nombre de nœuds visibles d'avance grâce à l'Éclaireur (1 à 6)
-    nodes: []
+    scoutVisibleNodes: 1, // Nœuds révélés d'avance grâce à l'Éclaireur (1 à 6)
+    nodes: [],            // [{level, rooms: [{id, type, category, desc, edges, x, y}]}]
+    currentRoomId: null,  // salle où se trouve le groupe
+    visitedPath: [],      // chemin parcouru (ids de salles)
+    selectedRoomId: null  // salle inspectée dans le panneau de détail
 };
 
 // --- UTILITAIRES (doivent être définis AVANT les fonctions qui les utilisent) ---
@@ -68,9 +69,7 @@ function loadState() {
     if (!hubState.activeRunQuests || hubState.activeRunQuests.length === 0) {
         mjRollRunQuestsInternal();
     }
-    // Persiste l'état chargé/normalisé (et les quêtes tirées au premier
-    // lancement) pour qu'un simple rechargement ne les fasse pas changer.
-    saveHubState();
+    applyHubStateToDOM();
 }
 
 function saveHubState() {
@@ -85,11 +84,13 @@ function resetGameDatabase() {
         mjUnlocked = false;
         dungeonMapState = {
             currentFloor: 1,
-            currentNodeIndex: 1,
-            unlockedMaxNode: 1,
             scoutVisibleNodes: 1,
-            nodes: []
+            nodes: [],
+            currentRoomId: null,
+            visitedPath: [],
+            selectedRoomId: null
         };
+        localStorage.removeItem('infernity_dungeon_v1');
         mjRollRunQuestsInternal();
         saveHubState();
         alert("La sauvegarde a été réinitialisée avec succès !");
@@ -339,6 +340,7 @@ function switchTab(tabId) {
     if (targetTab) { targetTab.classList.remove('hidden'); void targetTab.offsetWidth; }
     if (targetBtn) { targetBtn.classList.add('bg-red-800','text-white','shadow'); targetBtn.classList.remove('text-stone-400','hover:text-white','hover:bg-infernal-700'); }
     if (tabId === 'xp') renderGroupXp();
+    if (tabId === 'dungeon') renderPlayerDungeonMap();
 }
 function verifyMjPin(e) {
     e.preventDefault();
@@ -365,74 +367,403 @@ function lockMj() {
 function exportSave() { const s = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(hubState, null, 2)); const a = document.createElement('a'); a.href = s; a.download = "infernity_save.json"; document.body.appendChild(a); a.click(); a.remove(); }
 function importSave(e) { const fr = new FileReader(); if (e.target.files[0]) { fr.readAsText(e.target.files[0], "UTF-8"); fr.onload = (ev) => { try { hubState = JSON.parse(ev.target.result); saveHubState(); alert("Sauvegarde importée !"); } catch(err) { alert("Erreur import JSON."); } }; } }
 
-// --- RENDU DONJON ---
-function renderPlayerDungeonMap() {
-    const c = document.getElementById('dungeon-map-container');
-    if (!c) return;
-    if (!dungeonMapState.nodes.length) { c.innerHTML = `<div class="text-center text-stone-500 py-16 italic text-sm">Aucun parcours généré. ${mjUnlocked ? 'Le MJ peut générer la carte.' : 'En attente du MJ.'}</div>`; return; }
-    let html = `<div class="w-full space-y-6 max-w-4xl mx-auto py-4">
-        <div class="flex flex-wrap justify-between items-center bg-infernal-800 p-4 rounded-xl border border-infernal-700 gap-4">
-            <div>
-                <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Étage ${dungeonMapState.currentFloor} — Position : Nœud ${dungeonMapState.currentNodeIndex} / 10</span>
-                <h4 class="text-white font-black text-base">Carte interactive</h4>
-            </div>
-            <div class="flex flex-wrap items-center gap-3">
-                ${mjUnlocked ? `
-                    <div class="flex items-center gap-1.5 bg-infernal-900 px-3 py-1.5 rounded-lg border border-infernal-700 text-xs">
-                        <span class="text-amber-400 font-bold"><i class="fa-solid fa-eye"></i> Visibilité (Éclaireur) :</span>
-                        <select id="mj-scout-select" onchange="mjUpdateScoutVisibility(this.value)" class="bg-infernal-800 border border-infernal-600 rounded px-2 py-1 text-white font-bold text-xs focus:outline-none focus:border-amber-500">
-                            <option value="1" ${dungeonMapState.scoutVisibleNodes===1?'selected':''}>1 Nœud (Standard)</option>
-                            <option value="2" ${dungeonMapState.scoutVisibleNodes===2?'selected':''}>2 Nœuds</option>
-                            <option value="3" ${dungeonMapState.scoutVisibleNodes===3?'selected':''}>3 Nœuds</option>
-                            <option value="4" ${dungeonMapState.scoutVisibleNodes===4?'selected':''}>4 Nœuds</option>
-                            <option value="5" ${dungeonMapState.scoutVisibleNodes===5?'selected':''}>5 Nœuds</option>
-                            <option value="6" ${dungeonMapState.scoutVisibleNodes===6?'selected':''}>6 Nœuds (Max)</option>
-                        </select>
-                    </div>
-                ` : ''}
-                ${mjUnlocked ? `<div class="flex items-center gap-2"><button onclick="mjAdvanceDungeonNode()" class="bg-red-800 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow">Avancer au Nœud Suivant ➔</button></div>` : `<span class="text-xs text-stone-400 italic">🔒 Le MJ pilote la progression</span>`}
-            </div>
-        </div>`;
-    dungeonMapState.nodes.forEach((n, i) => {
-        const lvl = n.level;
-        const cur = lvl === dungeonMapState.currentNodeIndex;
-        const maxVisibleLevel = dungeonMapState.currentNodeIndex + (dungeonMapState.scoutVisibleNodes || 1);
-        const vis = lvl <= maxVisibleLevel;
-        html += `<div class="relative bg-infernal-900 border ${cur ? 'border-amber-500 ring-2 ring-amber-500/30' : 'border-infernal-700'} rounded-xl p-4 flex flex-col md:flex-row items-center gap-4 transition-all"><div class="flex items-center gap-3 min-w-[140px]"><div class="w-9 h-9 rounded-full flex items-center justify-center font-black text-sm ${cur ? 'bg-amber-600 text-white shadow-lg animate-pulse' : (lvl < dungeonMapState.currentNodeIndex ? 'bg-emerald-900 text-emerald-300' : 'bg-infernal-800 text-stone-400 border border-infernal-600')}">${lvl === 10 ? '👑' : lvl}</div><div><h5 class="font-bold text-white text-xs">${lvl === 10 ? 'Boss Final' : 'Nœud ' + lvl}</h5><span class="text-[10px] ${cur ? 'text-amber-400 font-bold' : 'text-stone-400'}">${cur ? '📍 Position Actuelle' : (lvl < dungeonMapState.currentNodeIndex ? 'Visité ✅' : 'À venir')}</span></div></div><div class="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">`;
-        if (!vis) html += `<div class="col-span-full bg-infernal-950 border border-infernal-800 rounded-lg p-3 text-center text-stone-500 text-xs italic">🔒 Brouillard de guerre</div>`;
-        else n.choices.forEach(r => { let bc = "bg-stone-800 text-stone-300 border-stone-600"; if (r.category === 'Combat') bc = "bg-red-950 text-red-300 border-red-800"; if (r.category === 'Défi') bc = "bg-amber-950 text-amber-300 border-amber-800"; if (r.category === 'Mystère') bc = "bg-purple-950 text-purple-300 border-purple-800"; if (r.category === 'Spécial') bc = "bg-blue-950 text-blue-300 border-blue-800"; if (r.category === 'Boss') bc = "bg-red-900 text-white border-red-600";
-            let rt = r.category === 'Combat' ? 'Salle de Combat' : r.category;
-            if (r.category === 'Combat') {
-                if (r.desc.includes('Facile')) rt = 'Combat (Facile)';
-                else if (r.desc.includes('Moyen')) rt = 'Combat (Moyen)';
-                else if (r.desc.includes('Difficile')) rt = 'Combat (Difficile)';
-            }
-            html += `<div class="bg-infernal-800/90 border ${cur ? 'border-amber-500/80 shadow' : 'border-infernal-600'} rounded-lg p-3 flex flex-col justify-between"><div class="flex justify-between items-start mb-1.5"><span class="text-[10px] px-2 py-0.5 rounded border font-bold ${bc}">${r.category}</span></div><p class="text-xs text-stone-200 font-medium">${rt}</p></div>`; });
-        html += `</div></div>`; });
-    html += `</div>`; c.innerHTML = html;
+// --- DONJON : GÉNÉRATION PAR NŒUDS & CARTE (style Slay the Spire) ---
+// Modèle du wiki (Génération des parcours / Types de salles) :
+// - Nœud 0 : Sanctuaire (repos long), relié à toutes les salles du nœud 1.
+// - Nœuds 1 à 9 : 1 à 4 salles chacun, 1 à 3 connexions sortantes par salle
+//   vers le nœud immédiatement suivant, au moins 1 connexion entrante par salle.
+// - Nœud 10 : boss unique, convergence de toutes les salles du nœud 9.
+// Le choix d'une salle détermine donc les salles accessibles ensuite.
+
+const DUNGEON_STORAGE_KEY = 'infernity_dungeon_v1';
+
+// Poids officiels du wiki (total 36,5) : la résurrection vaut 0,5, pas 1.
+const DUNGEON_ROOM_WEIGHTS = [
+    { type: 'Combat (Facile)', weight: 10 },
+    { type: 'Combat (Moyen)', weight: 10 },
+    { type: 'Combat (Difficile)', weight: 10 },
+    { type: 'Défi', weight: 2 },
+    { type: 'Repos', weight: 2 },
+    { type: "Sacrifice d'artefact", weight: 1 },
+    { type: 'Mystère', weight: 1 },
+    { type: 'Résurrection', weight: 0.5 }
+];
+
+const DUNGEON_TYPE_META = {
+    'Sanctuaire':            { icon: 'fa-landmark',      color: '#60a5fa', label: 'Sanctuaire' },
+    'Combat (Facile)':       { icon: 'fa-skull',         color: '#f87171', label: 'Combat facile' },
+    'Combat (Moyen)':        { icon: 'fa-skull',         color: '#ef4444', label: 'Combat moyen' },
+    'Combat (Difficile)':    { icon: 'fa-skull-crossbones', color: '#dc2626', label: 'Combat difficile' },
+    'Défi':                  { icon: 'fa-puzzle-piece',  color: '#f59e0b', label: 'Défi' },
+    'Repos':                 { icon: 'fa-campground',    color: '#34d399', label: 'Repos' },
+    "Sacrifice d'artefact":  { icon: 'fa-gem',           color: '#c084fc', label: 'Sacrifice' },
+    'Mystère':               { icon: 'fa-eye',           color: '#a78bfa', label: 'Mystère' },
+    'Résurrection':          { icon: 'fa-heart-pulse',   color: '#fb7185', label: 'Résurrection' },
+    'Boss':                  { icon: 'fa-crown',         color: '#fbbf24', label: "Boss d'étage" },
+    'Inconnu':               { icon: 'fa-question',      color: '#78716c', label: 'Inconnu' }
+};
+
+function pickDungeonRoomType() {
+    const total = DUNGEON_ROOM_WEIGHTS.reduce((s, r) => s + r.weight, 0);
+    let roll = Math.random() * total;
+    for (const r of DUNGEON_ROOM_WEIGHTS) { roll -= r.weight; if (roll <= 0) return r.type; }
+    return DUNGEON_ROOM_WEIGHTS[0].type;
 }
-function mjAdvanceDungeonNode() { if (dungeonMapState.currentNodeIndex < 10) { dungeonMapState.currentNodeIndex++; if (dungeonMapState.currentNodeIndex > dungeonMapState.unlockedMaxNode) dungeonMapState.unlockedMaxNode = dungeonMapState.currentNodeIndex; renderPlayerDungeonMap(); } else alert("Le groupe a atteint le Boss final !"); }
+
+function drawDungeonRoomContent(type, floor) {
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    if (type.startsWith('Combat')) {
+        const d = type.includes('Facile') ? 'Facile' : (type.includes('Moyen') ? 'Moyen' : 'Difficile');
+        return { category: 'Combat', desc: `Combat ${d} : ${pick(window.CATALOG_COMBATS_BY_FLOOR[floor][d])}` };
+    }
+    if (type === 'Défi') return { category: 'Défi', desc: pick(window.CATALOG_DEFIS) };
+    if (type === 'Mystère') return { category: 'Mystère', desc: pick(window.CATALOG_MYSTERES) };
+    if (type === "Sacrifice d'artefact") return { category: 'Spécial', desc: window.CATALOG_SPECIALES[0] };
+    if (type === 'Résurrection') return { category: 'Spécial', desc: window.CATALOG_SPECIALES[1] };
+    return { category: 'Spécial', desc: window.CATALOG_SPECIALES[3] }; // Repos
+}
+
+// Nombre de salles d'un nœud : 1 à 4, biaisé vers 2-3 pour de vrais choix,
+// plafonné par ce que le nœud précédent peut alimenter (3 sorties max/salle).
+function rollDungeonRoomCount(prevCount) {
+    const max = prevCount ? Math.min(4, prevCount * 3) : 4;
+    const weights = [0.10, 0.32, 0.36, 0.22]; // 1, 2, 3, 4 salles
+    let roll = Math.random();
+    for (let n = 1; n <= 4; n++) { roll -= weights[n - 1]; if (roll <= 0) return Math.min(n, max); }
+    return Math.min(3, max);
+}
+
+function dungeonRoomPosition(level, index, count) {
+    return {
+        x: 72 + level * 108,
+        y: 232 + (index - (count - 1) / 2) * 106
+    };
+}
+
+// Relie deux couches successives : chaque salle d'arrivée reçoit au moins une
+// connexion, chaque salle de départ en émet 1 à 3, en privilégiant les salles
+// proches verticalement pour garder une carte lisible (peu de croisements).
+function connectDungeonLayers(fromRooms, toRooms) {
+    const pos = (i, n) => (n === 1 ? 0.5 : i / (n - 1));
+    const edges = new Map(fromRooms.map(r => [r.id, new Set()]));
+    const byDistance = (i, rooms) => rooms
+        .map((r, j) => ({ r, d: Math.abs(pos(i, fromRooms.length) - pos(j, rooms.length)) }))
+        .sort((a, b) => a.d - b.d);
+
+    // 1) Un parent principal par salle d'arrivée (le plus proche, avec un peu de hasard)
+    toRooms.forEach((room, j) => {
+        const candidates = fromRooms
+            .map((r, i) => ({ r, d: Math.abs(pos(i, fromRooms.length) - pos(j, toRooms.length)) + Math.random() * 0.35 }))
+            .sort((a, b) => a.d - b.d);
+        edges.get(candidates[0].r.id).add(room.id);
+    });
+    // 2) Chaque salle de départ émet au moins une connexion, parfois 2 ou 3
+    fromRooms.forEach((room, i) => {
+        const out = edges.get(room.id);
+        const nearest = byDistance(i, toRooms).map(c => c.r);
+        if (out.size === 0) out.add(nearest[0].id);
+        while (out.size < Math.min(3, toRooms.length) && Math.random() < (out.size === 1 ? 0.5 : 0.18)) {
+            const pool = nearest.filter(r => !out.has(r.id)).slice(0, 2);
+            if (!pool.length) break;
+            out.add(pool[Math.floor(Math.random() * pool.length)].id);
+        }
+        room.edges = [...out];
+    });
+}
+
+function generateDungeonFloor(floor) {
+    const nodes = [];
+    // Nœud 0 : Sanctuaire
+    const sanctuary = {
+        id: 'n0_sanctuaire', type: 'Sanctuaire', category: 'Spécial',
+        desc: window.CATALOG_SPECIALES[2], edges: [],
+        ...dungeonRoomPosition(0, 0, 1)
+    };
+    nodes.push({ level: 0, rooms: [sanctuary] });
+
+    let prevRooms = null;
+    for (let level = 1; level <= 9; level++) {
+        const count = rollDungeonRoomCount(prevRooms ? prevRooms.length : 0);
+        const rooms = [];
+        for (let i = 0; i < count; i++) {
+            const type = pickDungeonRoomType();
+            rooms.push({
+                id: `n${level}_r${i}`, type, edges: [],
+                ...drawDungeonRoomContent(type, floor),
+                ...dungeonRoomPosition(level, i, count)
+            });
+        }
+        if (prevRooms) connectDungeonLayers(prevRooms, rooms);
+        nodes.push({ level, rooms });
+        prevRooms = rooms;
+    }
+    // Nœud 10 : boss, convergence obligatoire
+    const bossName = window.FLOOR_BOSSES[floor] || 'Boss Suprême';
+    const boss = {
+        id: 'n10_boss', type: 'Boss', category: 'Boss', desc: bossName, edges: [],
+        ...dungeonRoomPosition(10, 0, 1)
+    };
+    nodes.push({ level: 10, rooms: [boss] });
+
+    sanctuary.edges = nodes[1].rooms.map(r => r.id);
+    prevRooms.forEach(r => { r.edges = [boss.id]; });
+    return nodes;
+}
+
+function dungeonRoomById(id) {
+    for (const node of dungeonMapState.nodes) {
+        const room = node.rooms.find(r => r.id === id);
+        if (room) return { room, level: node.level };
+    }
+    return null;
+}
+
+function dungeonCurrentLevel() {
+    const cur = dungeonRoomById(dungeonMapState.currentRoomId);
+    return cur ? cur.level : 0;
+}
+
+function dungeonReachableIds() {
+    const cur = dungeonRoomById(dungeonMapState.currentRoomId);
+    return cur ? cur.room.edges : [];
+}
+
+function saveDungeonState() {
+    try { localStorage.setItem(DUNGEON_STORAGE_KEY, JSON.stringify(dungeonMapState)); } catch (e) { /* stockage indisponible */ }
+}
+
+function loadDungeonState() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(DUNGEON_STORAGE_KEY) || 'null');
+        if (saved && Array.isArray(saved.nodes) && saved.nodes.length) dungeonMapState = saved;
+    } catch (e) { /* carte illisible : on repart sans parcours */ }
+}
+
 function generateDungeon() {
     const floor = parseInt(document.getElementById('dungeon-floor').value);
-    const out = document.getElementById('dungeon-output'); if (!out) return; out.innerHTML = '';
-
-    const wc = [...Array(10).fill('Combat (Facile)'), ...Array(10).fill('Combat (Moyen)'), ...Array(10).fill('Combat (Difficile)'), ...Array(2).fill('Défi'), 'Sacrifice d\'artefact', ...Array(2).fill('Repos'), 'Mystère', ...Array(1).fill('Résurrection')];
-
-    dungeonMapState.currentFloor = floor; dungeonMapState.currentNodeIndex = 1; dungeonMapState.unlockedMaxNode = 1; dungeonMapState.nodes = [];
-    let html = `<div class="flex justify-between items-center mb-4 pb-2 border-b border-infernal-700"><div><h4 class="text-xs font-bold text-amber-400">Parcours — Étage ${floor} (Nœud 0 + 10 Nœuds)</h4><p class="text-[11px] text-stone-400">Généré selon les poids officiels.</p></div><span class="text-xs bg-infernal-800 text-stone-300 px-2.5 py-1 rounded border border-infernal-600">Vue MJ</span></div><div class="space-y-3"><div class="bg-blue-950/60 border border-blue-700 rounded-xl p-3 text-xs mb-3"><div class="flex justify-between items-center mb-1"><span class="font-bold text-blue-300 text-sm">🏛️ Nœud 0 : Sanctuaire</span><span class="text-[10px] bg-blue-900 text-white px-2 py-0.5 rounded font-bold">Repos Long</span></div><p class="text-[11px] text-blue-200">Point de départ de l'étage <strong>${floor}</strong>.</p></div>`;
-    for (let i = 1; i <= 9; i++) { const rc = Math.floor(Math.random() * 2) + 2; let ch = []; html += `<div class="bg-infernal-900/90 p-3 rounded-xl border border-infernal-700 text-xs"><div class="flex justify-between items-center mb-2"><span class="font-bold text-red-400">Nœud ${i}</span><span class="text-[10px] text-stone-500">${rc} embranchements</span></div><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">`;
-        for (let r = 0; r < rc; r++) { const pc = wc[Math.floor(Math.random() * wc.length)]; let cat = "Combat", det = ""; if (pc.startsWith('Combat')) { cat = "Combat"; const d = pc.includes('Facile')?'Facile':(pc.includes('Moyen')?'Moyen':'Difficile'); det = `Combat ${d} : ${window.CATALOG_COMBATS_BY_FLOOR[floor][d][Math.floor(Math.random()*window.CATALOG_COMBATS_BY_FLOOR[floor][d].length)]}`; } else if (pc === 'Défi') { cat = "Défi"; det = window.CATALOG_DEFIS[Math.floor(Math.random()*window.CATALOG_DEFIS.length)]; } else if (pc === 'Mystère') { cat = "Mystère"; det = window.CATALOG_MYSTERES[Math.floor(Math.random()*window.CATALOG_MYSTERES.length)]; } else if (pc === 'Sacrifice d\'artefact' || pc === 'Repos' || pc === 'Résurrection') { cat = "Spécial"; det = pc === 'Sacrifice d\'artefact' ? window.CATALOG_SPECIALES[0] : (pc === 'Résurrection' ? window.CATALOG_SPECIALES[1] : window.CATALOG_SPECIALES[3]); } else { cat = "Spécial"; det = window.CATALOG_SPECIALES[3]; } ch.push({id:`n${i}_r${r}`,category:cat,desc:det,visited:false}); const iv = i === 1; html += `<div class="bg-infernal-800/80 border border-infernal-600 rounded-lg p-2.5 flex flex-col justify-between"><div class="flex justify-between items-start mb-1"><span class="font-bold text-amber-300 text-[11px]">${pc}</span><span class="text-[9px] bg-infernal-900 px-1.5 py-0.5 rounded text-stone-400">Chemin ${r+1}</span></div><div class="text-[11px] text-stone-200 font-medium mb-2">${det}</div><div class="flex justify-between items-center text-[10px] pt-1.5 border-t border-infernal-700 text-stone-400"><span>Connexion Nœud ${i+1}</span><span class="${iv?'text-emerald-400 font-bold':'text-stone-500'}">${iv?'Visible Joueurs':'Voilé'}</span></div></div>`; }
-        dungeonMapState.nodes.push({level:i,choices:ch}); html += `</div></div>`; }
-    const bn = window.FLOOR_BOSSES[floor] || "Boss Suprême"; dungeonMapState.nodes.push({level:10,choices:[{id:'n10_boss',category:'Boss',desc:bn,visited:false}]});
-    html += `<div class="bg-red-950/70 border border-red-700 rounded-xl p-3.5 text-xs"><div class="flex justify-between items-center mb-1"><span class="font-bold text-red-300 text-sm">👑 Nœud 10 : Boss d'Étage</span><span class="text-[10px] bg-red-900 text-white px-2 py-0.5 rounded font-bold">Obligatoire</span></div><div class="text-white font-bold text-sm mb-1">${bn}</div><p class="text-[11px] text-red-200">Point de convergence de l'étage <strong>${floor}</strong>.</p></div>`;
-    out.innerHTML = html;
+    dungeonMapState = {
+        currentFloor: floor,
+        scoutVisibleNodes: dungeonMapState.scoutVisibleNodes || 1,
+        nodes: generateDungeonFloor(floor),
+        currentRoomId: 'n0_sanctuaire',
+        visitedPath: ['n0_sanctuaire'],
+        selectedRoomId: null
+    };
+    saveDungeonState();
+    renderDungeonMjSummary();
     renderPlayerDungeonMap();
+    switchTab('dungeon');
+}
+
+// Résumé affiché dans les outils MJ après génération (le détail se lit sur la carte)
+function renderDungeonMjSummary() {
+    const out = document.getElementById('dungeon-output');
+    if (!out || !dungeonMapState.nodes.length) return;
+    const rooms = dungeonMapState.nodes.flatMap(n => n.rooms);
+    const byType = {};
+    rooms.forEach(r => { byType[r.type] = (byType[r.type] || 0) + 1; });
+    const stats = Object.entries(byType)
+        .map(([t, n]) => `<span class="px-2 py-0.5 rounded border border-infernal-600 bg-infernal-900 text-stone-300">${DUNGEON_TYPE_META[t] ? DUNGEON_TYPE_META[t].label : t} × ${n}</span>`)
+        .join(' ');
+    out.innerHTML = `<div class="text-xs space-y-3">
+        <div class="flex justify-between items-center pb-2 border-b border-infernal-700">
+            <h4 class="font-bold text-amber-400">Parcours généré — Étage ${dungeonMapState.currentFloor}</h4>
+            <span class="text-stone-400">${rooms.length} salles, sanctuaire et boss inclus</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">${stats}</div>
+        <p class="text-stone-400">La carte complète est dans l'onglet <strong class="text-stone-200">Donjon (Parcours)</strong> : cliquez une salle pour voir son contenu exact, et une salle accessible (pulsante) pour y déplacer le groupe. Le parcours et la position sont conservés automatiquement, même après rechargement de la page.</p>
+    </div>`;
+}
+
+function dungeonSelectRoom(id) {
+    if (mjUnlocked && dungeonReachableIds().includes(id)) { dungeonMovePartyTo(id); return; }
+    dungeonMapState.selectedRoomId = id;
+    saveDungeonState();
+    renderPlayerDungeonMap();
+}
+
+function dungeonMovePartyTo(id) {
+    if (!dungeonReachableIds().includes(id)) return;
+    dungeonMapState.currentRoomId = id;
+    dungeonMapState.visitedPath.push(id);
+    dungeonMapState.selectedRoomId = null;
+    saveDungeonState();
+    renderPlayerDungeonMap();
+}
+
+function mjUndoDungeonMove() {
+    if (dungeonMapState.visitedPath.length <= 1) return;
+    dungeonMapState.visitedPath.pop();
+    dungeonMapState.currentRoomId = dungeonMapState.visitedPath[dungeonMapState.visitedPath.length - 1];
+    dungeonMapState.selectedRoomId = null;
+    saveDungeonState();
+    renderPlayerDungeonMap();
+}
+
+function mjResetDungeonPosition() {
+    dungeonMapState.currentRoomId = 'n0_sanctuaire';
+    dungeonMapState.visitedPath = ['n0_sanctuaire'];
+    dungeonMapState.selectedRoomId = null;
+    saveDungeonState();
+    renderPlayerDungeonMap();
+}
+
+function mjGenerateNextFloor() {
+    const next = Math.min(10, dungeonMapState.currentFloor + 1);
+    const select = document.getElementById('dungeon-floor');
+    if (select) select.value = String(next);
+    generateDungeon();
 }
 
 function mjUpdateScoutVisibility(val) {
     dungeonMapState.scoutVisibleNodes = parseInt(val) || 1;
+    saveDungeonState();
     renderPlayerDungeonMap();
 }
+
+function renderPlayerDungeonMap() {
+    const c = document.getElementById('dungeon-map-container');
+    if (!c) return;
+    if (!dungeonMapState.nodes.length) {
+        c.innerHTML = `<div class="text-center text-stone-500 py-16 italic text-sm">Aucun parcours généré pour le moment. ${mjUnlocked ? 'Générez un étage depuis les outils MJ.' : 'Le Maître du Jeu doit préparer l\'étage depuis ses outils.'}</div>`;
+        return;
+    }
+    const floor = dungeonMapState.currentFloor;
+    const currentLevel = dungeonCurrentLevel();
+    const scout = dungeonMapState.scoutVisibleNodes || 1;
+    const reachable = dungeonReachableIds();
+    const visited = new Set(dungeonMapState.visitedPath);
+    const pathEdges = new Set();
+    for (let i = 0; i + 1 < dungeonMapState.visitedPath.length; i++) {
+        pathEdges.add(dungeonMapState.visitedPath[i] + '>' + dungeonMapState.visitedPath[i + 1]);
+    }
+    // Brouillard de guerre : la structure (positions et connexions) est visible,
+    // mais le type des salles n'est révélé qu'à portée de l'Éclaireur.
+    const isRevealed = (room, level) =>
+        visited.has(room.id) || level <= currentLevel + scout || room.type === 'Boss' || room.type === 'Sanctuaire';
+
+    // --- Connexions (SVG) ---
+    let edgesSvg = '';
+    dungeonMapState.nodes.forEach(node => {
+        node.rooms.forEach(room => {
+            room.edges.forEach(targetId => {
+                const target = dungeonRoomById(targetId).room;
+                const onPath = pathEdges.has(room.id + '>' + targetId);
+                const isNext = room.id === dungeonMapState.currentRoomId;
+                const stroke = onPath ? '#f59e0b' : (isNext ? '#fbbf24' : '#57534e');
+                const width = onPath || isNext ? 3 : 1.6;
+                const opacity = onPath || isNext ? 0.95 : 0.45;
+                const midX = (room.x + target.x) / 2;
+                edgesSvg += `<path d="M ${room.x} ${room.y} C ${midX} ${room.y}, ${midX} ${target.y}, ${target.x} ${target.y}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-opacity="${opacity}" ${isNext ? 'stroke-dasharray="7 5" class="dungeon-edge-next"' : ''}/>`;
+            });
+        });
+    });
+
+    // --- Étiquettes de nœuds ---
+    let labels = '';
+    dungeonMapState.nodes.forEach(node => {
+        const x = dungeonRoomPosition(node.level, 0, 1).x;
+        const name = node.level === 0 ? 'Sanctuaire' : (node.level === 10 ? 'Boss' : 'Nœud ' + node.level);
+        labels += `<div class="absolute -translate-x-1/2 text-[10px] font-bold uppercase tracking-wider ${node.level === currentLevel ? 'text-amber-400' : 'text-stone-500'}" style="left:${x}px;top:6px">${name}</div>`;
+    });
+
+    // --- Salles ---
+    let roomsHtml = '';
+    dungeonMapState.nodes.forEach(node => {
+        node.rooms.forEach(room => {
+            const revealed = isRevealed(room, node.level);
+            const meta = DUNGEON_TYPE_META[revealed ? room.type : 'Inconnu'];
+            const isCurrent = room.id === dungeonMapState.currentRoomId;
+            const isReachable = reachable.includes(room.id);
+            const isVisited = visited.has(room.id);
+            const isPast = node.level < currentLevel && !isVisited;
+            const size = room.type === 'Boss' ? 62 : (room.type === 'Sanctuaire' ? 54 : 46);
+            const ring = isCurrent
+                ? 'box-shadow:0 0 0 3px #f59e0b,0 0 22px rgba(245,158,11,.55);'
+                : (isReachable ? 'box-shadow:0 0 0 2px rgba(251,191,36,.8),0 0 16px rgba(251,191,36,.35);' : '');
+            roomsHtml += `<button type="button" onclick="dungeonSelectRoom('${room.id}')"
+                title="${revealed ? meta.label : 'Salle inconnue'}${isReachable && mjUnlocked ? ' — cliquer pour y déplacer le groupe' : ''}"
+                class="dungeon-room absolute -translate-x-1/2 -translate-y-1/2 rounded-full flex flex-col items-center justify-center border-2 ${isReachable ? 'dungeon-room-reachable' : ''}"
+                style="left:${room.x}px;top:${room.y}px;width:${size}px;height:${size}px;background:#1c0a0a;border-color:${meta.color};color:${meta.color};opacity:${isPast ? 0.35 : 1};${ring}">
+                <i class="fa-solid ${meta.icon} ${room.type === 'Boss' ? 'text-xl' : 'text-base'}"></i>
+                ${isCurrent ? '<span class="absolute -top-2 -right-2 text-sm">📍</span>' : ''}
+            </button>
+            ${revealed ? `<div class="absolute -translate-x-1/2 text-[9px] font-semibold text-stone-400 whitespace-nowrap pointer-events-none" style="left:${room.x}px;top:${room.y + size / 2 + 3}px;opacity:${isPast ? 0.35 : 1}">${meta.label}</div>` : ''}`;
+        });
+    });
+
+    // --- Panneau de détail / choix suivants ---
+    const focusId = dungeonMapState.selectedRoomId || dungeonMapState.currentRoomId;
+    const focus = dungeonRoomById(focusId);
+    let detailHtml = '';
+    if (focus) {
+        const { room, level } = focus;
+        const revealed = isRevealed(room, level);
+        const meta = DUNGEON_TYPE_META[revealed ? room.type : 'Inconnu'];
+        const showDesc = mjUnlocked || visited.has(room.id);
+        const isReachable = reachable.includes(room.id);
+        detailHtml = `<div class="bg-infernal-900 border border-infernal-700 rounded-xl p-4 text-xs space-y-2">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+                <span class="font-black text-white text-sm"><i class="fa-solid ${meta.icon} mr-1.5" style="color:${meta.color}"></i>${revealed ? meta.label : 'Salle inconnue'} <span class="text-stone-500 font-semibold">— ${level === 0 ? 'Sanctuaire' : (level === 10 ? 'Boss' : 'Nœud ' + level)}</span></span>
+                ${room.id === dungeonMapState.currentRoomId ? '<span class="px-2 py-0.5 rounded bg-amber-900 text-amber-200 font-bold">📍 Position du groupe</span>' : ''}
+                ${isReachable ? '<span class="px-2 py-0.5 rounded bg-emerald-900 text-emerald-200 font-bold">Accessible depuis la position actuelle</span>' : ''}
+            </div>
+            <p class="text-stone-300">${showDesc ? room.desc : (revealed ? 'Le contenu exact de cette salle sera révélé par le MJ à l\'entrée.' : 'Au-delà de la portée de l\'Éclaireur : type inconnu, mais ses connexions sont visibles sur la carte.')}</p>
+            ${isReachable && mjUnlocked ? `<button onclick="dungeonMovePartyTo('${room.id}')" class="bg-red-800 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg font-bold transition">Déplacer le groupe ici ➔</button>` : ''}
+            ${room.type === 'Boss' && room.id === dungeonMapState.currentRoomId ? `<div class="flex flex-wrap items-center gap-2 pt-1"><span class="text-amber-300 font-bold">👑 Le groupe affronte le boss de l'étage ${floor}.</span>${mjUnlocked && floor < 10 ? `<button onclick="mjGenerateNextFloor()" class="bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg font-bold transition">Générer l'étage ${floor + 1} ➔</button>` : ''}</div>` : ''}
+        </div>`;
+    }
+    const choicesHtml = reachable.length ? `<div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="text-stone-400 font-bold">Prochains choix :</span>
+        ${reachable.map(id => {
+            const t = dungeonRoomById(id);
+            const revealed = isRevealed(t.room, t.level);
+            const meta = DUNGEON_TYPE_META[revealed ? t.room.type : 'Inconnu'];
+            return `<button onclick="dungeonSelectRoom('${id}')" class="px-2.5 py-1.5 rounded-lg border font-bold transition hover:bg-infernal-700" style="border-color:${meta.color};color:${meta.color}"><i class="fa-solid ${meta.icon} mr-1"></i>${revealed ? meta.label : 'Inconnu'}${mjUnlocked ? ' ➔' : ''}</button>`;
+        }).join('')}
+    </div>` : '';
+
+    const legendHtml = `<div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-stone-400">
+        ${Object.values(DUNGEON_TYPE_META).filter(m => m.label !== 'Inconnu').map(m => `<span><i class="fa-solid ${m.icon} mr-1" style="color:${m.color}"></i>${m.label}</span>`).join('')}
+        <span><i class="fa-solid fa-question mr-1 text-stone-500"></i>Hors de portée de l'Éclaireur</span>
+    </div>`;
+
+    c.innerHTML = `<div class="w-full space-y-4">
+        <div class="flex flex-wrap justify-between items-center bg-infernal-800 p-4 rounded-xl border border-infernal-700 gap-4">
+            <div>
+                <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Étage ${floor} — ${currentLevel === 0 ? 'Sanctuaire' : (currentLevel === 10 ? 'Boss' : 'Nœud ' + currentLevel + ' / 10')}</span>
+                <h4 class="text-white font-black text-base">Carte du parcours</h4>
+                <p class="text-[11px] text-stone-400">Chaque salle choisie détermine les suivantes : suivez les connexions. ${mjUnlocked ? 'Cliquez une salle pulsante pour y déplacer le groupe.' : 'Le MJ déplace le groupe ; cliquez une salle pour l\'inspecter.'}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                ${mjUnlocked ? `
+                    <div class="flex items-center gap-1.5 bg-infernal-900 px-3 py-1.5 rounded-lg border border-infernal-700 text-xs">
+                        <span class="text-amber-400 font-bold"><i class="fa-solid fa-eye"></i> Éclaireur :</span>
+                        <select onchange="mjUpdateScoutVisibility(this.value)" class="bg-infernal-800 border border-infernal-600 rounded px-2 py-1 text-white font-bold text-xs focus:outline-none focus:border-amber-500">
+                            ${[1,2,3,4,5,6].map(n => `<option value="${n}" ${scout === n ? 'selected' : ''}>${n} nœud${n > 1 ? 's' : ''}${n === 1 ? ' (standard)' : ''}</option>`).join('')}
+                        </select>
+                    </div>
+                    <button onclick="mjUndoDungeonMove()" ${dungeonMapState.visitedPath.length <= 1 ? 'disabled' : ''} class="bg-infernal-700 hover:bg-infernal-600 disabled:opacity-40 text-stone-200 px-3 py-1.5 rounded-lg text-xs font-bold transition">↩ Annuler le déplacement</button>
+                    <button onclick="mjResetDungeonPosition()" class="bg-infernal-700 hover:bg-infernal-600 text-stone-200 px-3 py-1.5 rounded-lg text-xs font-bold transition">Retour au sanctuaire</button>
+                ` : '<span class="text-xs text-stone-400 italic">🔒 Le MJ pilote la progression</span>'}
+            </div>
+        </div>
+        <div class="dungeon-scroll overflow-x-auto rounded-xl border border-infernal-700 bg-infernal-950/60">
+            <div class="relative" style="width:1224px;height:464px">
+                <svg class="absolute inset-0" width="1224" height="464" viewBox="0 0 1224 464">${edgesSvg}</svg>
+                ${labels}
+                ${roomsHtml}
+            </div>
+        </div>
+        ${choicesHtml}
+        ${detailHtml}
+        ${legendHtml}
+    </div>`;
+}
+
+// Restaure la carte et la position après un rechargement de page
+loadDungeonState();
+renderPlayerDungeonMap();
 
 // ===========================
 // LOOT : TABLEAUX DE PROBABILITÉS OFFICIELS
@@ -857,9 +1188,3 @@ function renderGroupXp() {
     const levelInput = document.getElementById('mj-xp-level');
     if (levelInput) levelInput.placeholder = `Niveau actuel : ${level}`;
 }
-
-// --- INITIALISATION ---
-// Les scripts sont chargés en fin de page, après les données : le DOM est
-// prêt. On restaure la sauvegarde locale (ou l'état par défaut au premier
-// lancement) et on rend toute l'interface, sans import manuel.
-loadState();
