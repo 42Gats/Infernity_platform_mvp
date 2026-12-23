@@ -31,7 +31,9 @@ const DEFAULT_HUB_STATE = {
     rerollsInitialized: false,
     runStartFloor: 1, // étage de départ de la run en cours (téléporteur)
     runEnded: false, // garde-fou anti-double-versement de fin de run
-    runHistory: [] // bilans des runs terminées
+    runHistory: [], // bilans des runs terminées
+    completedRunQuests: [], // ids des quêtes de run validées pendant la run
+    unlockableProgress: {} // progression des quêtes de classes/races : { id: {current, target} }
 };
 
 let hubState = JSON.parse(JSON.stringify(DEFAULT_HUB_STATE));
@@ -178,7 +180,7 @@ function renderEndRunPanel() {
         return;
     }
     const d = endRunDefaults();
-    const quests = (hubState.activeRunQuests || []).map(id => (window.ALL_QUESTS || []).find(q => q.id === id)).filter(Boolean);
+    const quests = getActiveQuests();
     const num = (id, val, min, max) => `<input type="number" id="${id}" value="${val}" min="${min}" max="${max}" onchange="updateEndRunPreview()" class="w-16 bg-infernal-800 border border-infernal-600 rounded px-2 py-1 text-white font-bold text-xs text-center focus:outline-none focus:border-amber-500">`;
     el.innerHTML = `
         <div class="flex flex-wrap items-center gap-4 text-xs">
@@ -195,7 +197,7 @@ function renderEndRunPanel() {
         <div class="mt-3 text-xs">
             <span class="text-stone-400 font-semibold">Quêtes réussies :</span>
             <div class="flex flex-wrap gap-2 mt-1.5">
-                ${quests.length ? quests.map(q => `<label class="flex items-center gap-1.5 bg-infernal-800 border border-infernal-700 rounded-lg px-2.5 py-1.5 cursor-pointer text-stone-200"><input type="checkbox" class="er-quest" value="${q.reward}" onchange="updateEndRunPreview()"> ${q.name} <span class="text-amber-300 font-bold">+${q.reward} PI</span></label>`).join('') : '<span class="text-stone-500 italic">Aucune quête active.</span>'}
+                ${quests.length ? quests.map(q => `<label class="flex items-center gap-1.5 bg-infernal-800 border border-infernal-700 rounded-lg px-2.5 py-1.5 cursor-pointer text-stone-200"><input type="checkbox" class="er-quest" value="${q.reward}" ${(hubState.completedRunQuests || []).includes(q.id) ? 'checked' : ''} onchange="updateEndRunPreview()"> ${q.name} <span class="text-amber-300 font-bold">+${q.reward} PI</span></label>`).join('') : '<span class="text-stone-500 italic">Aucune quête active.</span>'}
             </div>
         </div>
         <div id="er-preview" class="mt-3 text-xs text-stone-300"></div>
@@ -299,6 +301,7 @@ function applyHubStateToDOM() {
     renderCompanions();
     renderUnlockables();
     renderActiveQuests();
+    renderUnlockableQuests();
     renderGroupXp();
     renderRerollCounters();
     renderEndRunPanel();
@@ -395,6 +398,7 @@ function mjRollRunQuestsInternal() {
     const remaining = window.ALL_QUESTS.filter(q => q.id !== qFacile.id && q.id !== qMoyenne.id && q.id !== qDifficile.id);
     remaining.sort(() => Math.random() - 0.5);
     hubState.activeRunQuests = [qFacile, qMoyenne, qDifficile, remaining[0], remaining[1]];
+    hubState.completedRunQuests = [];
 }
 function mjRollRunQuests() {
     mjRollRunQuestsInternal();
@@ -402,11 +406,91 @@ function mjRollRunQuests() {
     alert("Les 5 quêtes de la run ont été tirées avec succès (1 Facile, 1 Moyenne, 1 Difficile + 2 aléatoires) !");
 }
 
+// Les quêtes actives peuvent être stockées en objets (tirage MJ) ou en
+// ids (ancienne sauvegarde importée) : on résout les deux formes.
+function getActiveQuests() {
+    return (hubState.activeRunQuests || [])
+        .map(q => (q && typeof q === 'object') ? q : (window.ALL_QUESTS || []).find(x => x.id === q))
+        .filter(Boolean);
+}
+
+function toggleRunQuestCompleted(id) {
+    hubState.completedRunQuests = hubState.completedRunQuests || [];
+    const idx = hubState.completedRunQuests.indexOf(id);
+    if (idx > -1) hubState.completedRunQuests.splice(idx, 1);
+    else hubState.completedRunQuests.push(id);
+    saveHubState();
+}
+
+// --- QUÊTES DE CLASSES & RACES EN COURS ---
+function unlockableProgressOf(item) {
+    hubState.unlockableProgress = hubState.unlockableProgress || {};
+    if (!hubState.unlockableProgress[item.id]) {
+        const m = String(item.quest || '').match(/\d+/);
+        hubState.unlockableProgress[item.id] = { current: 0, target: m ? parseInt(m[0]) : 1 };
+    }
+    return hubState.unlockableProgress[item.id];
+}
+function adjustUnlockableProgress(id, delta) {
+    const item = (window.UNLOCKABLE_CLASSES_RACES || []).find(i => i.id === id);
+    if (!item) return;
+    const prog = unlockableProgressOf(item);
+    prog.current = Math.max(0, prog.current + delta);
+    saveHubState();
+}
+function setUnlockableTarget(id, val) {
+    const item = (window.UNLOCKABLE_CLASSES_RACES || []).find(i => i.id === id);
+    if (!item) return;
+    unlockableProgressOf(item).target = Math.max(1, parseInt(val) || 1);
+    saveHubState();
+}
+function completeUnlockableQuest(id) {
+    const item = (window.UNLOCKABLE_CLASSES_RACES || []).find(i => i.id === id);
+    if (!item) return;
+    if (!confirm(`Valider la quête de ${item.name} et débloquer définitivement ?`)) return;
+    hubState.unlockedClassesRaces = hubState.unlockedClassesRaces || [];
+    if (!hubState.unlockedClassesRaces.includes(id)) hubState.unlockedClassesRaces.push(id);
+    hubState.inProgressClassesRaces = (hubState.inProgressClassesRaces || []).filter(x => x !== id);
+    saveHubState();
+    alert(`${item.name} débloqué définitivement !`);
+}
+function renderUnlockableQuests() {
+    const container = document.getElementById('unlockable-quests-container');
+    if (!container) return;
+    const inProgress = (hubState.inProgressClassesRaces || [])
+        .map(id => (window.UNLOCKABLE_CLASSES_RACES || []).find(i => i.id === id))
+        .filter(item => item && !(hubState.unlockedClassesRaces || []).includes(item.id));
+    if (!inProgress.length) {
+        container.innerHTML = `<div class="text-stone-500 text-xs italic text-center py-4">Aucune quête de classe ou de race en cours. Elles apparaissent ici quand une salle mystère en révèle une (statut « En cours » dans l'onglet Classes & Races).</div>`;
+        return;
+    }
+    container.innerHTML = inProgress.map(item => {
+        const prog = unlockableProgressOf(item);
+        const pct = Math.min(100, Math.round(100 * prog.current / prog.target));
+        const done = prog.current >= prog.target;
+        return `<div class="bg-infernal-900/90 border ${done ? 'border-emerald-700/70' : 'border-amber-700/60'} rounded-xl p-4">
+            <div class="flex justify-between items-start mb-2">
+                <span class="text-sm font-bold text-white">${item.name}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded border ${item.type === 'Classe' ? 'bg-purple-950 text-purple-300 border-purple-700' : 'bg-blue-950 text-blue-300 border-blue-700'}">${item.type} — quête en cours ⏳</span>
+            </div>
+            <p class="text-xs text-stone-300 mb-1"><strong class="text-amber-400">Salle :</strong> ${item.room} · <strong class="text-stone-400">Prérequis :</strong> ${item.prereq}</p>
+            <p class="text-xs text-stone-200 italic mb-3">${item.quest}</p>
+            <div class="flex items-center gap-2 text-xs">
+                <button onclick="adjustUnlockableProgress('${item.id}', -1)" class="bg-infernal-700 hover:bg-infernal-600 text-white w-7 h-7 rounded-lg font-black transition">−</button>
+                <div class="flex-1 bg-infernal-950 border border-infernal-700 rounded-full h-3 overflow-hidden"><div class="${done ? 'bg-emerald-500' : 'bg-amber-500'} h-full transition-all" style="width:${pct}%"></div></div>
+                <button onclick="adjustUnlockableProgress('${item.id}', 1)" class="bg-infernal-700 hover:bg-infernal-600 text-white w-7 h-7 rounded-lg font-black transition">+</button>
+                <span class="text-stone-200 font-bold whitespace-nowrap">${prog.current} / <input type="number" value="${prog.target}" min="1" onchange="setUnlockableTarget('${item.id}', this.value)" class="w-12 bg-infernal-800 border border-infernal-600 rounded px-1 py-0.5 text-white text-center font-bold focus:outline-none focus:border-amber-500"></span>
+                <button onclick="completeUnlockableQuest('${item.id}')" class="${done ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-infernal-700 hover:bg-infernal-600'} text-white px-3 py-1.5 rounded-lg font-bold transition whitespace-nowrap">Valider le déblocage</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
 function renderActiveQuests() {
     const container = document.getElementById('active-quests-container');
     if (!container) return;
     container.innerHTML = '';
-    const quests = hubState.activeRunQuests || [];
+    const quests = getActiveQuests();
     if (quests.length === 0) {
         container.innerHTML = `<div class="text-stone-500 text-xs italic text-center py-6 col-span-2">Aucune quête active pour cette run. Le MJ doit en effectuer le tirage depuis ses outils.</div>`;
         return;
@@ -423,8 +507,10 @@ function renderActiveQuests() {
                 <p class="text-xs text-stone-300 mb-3">${q.desc}</p>
             </div>
             <div class="flex justify-between items-center text-[11px] text-stone-500 pt-2 border-t border-infernal-800">
-                <span>Type : ${q.type}</span>
-                <span class="text-red-400 font-bold">Difficulté : ${q.diff}</span>
+                <span>Type : ${q.type} · <span class="text-red-400 font-bold">Difficulté : ${q.diff}</span></span>
+                ${(hubState.completedRunQuests || []).includes(q.id)
+                    ? `<button onclick="toggleRunQuestCompleted('${q.id}')" class="bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-2.5 py-1 rounded-lg font-bold transition">✅ Réussie (annuler)</button>`
+                    : `<button onclick="toggleRunQuestCompleted('${q.id}')" class="bg-infernal-700 hover:bg-emerald-800 text-stone-200 px-2.5 py-1 rounded-lg font-bold transition">Valider la quête</button>`}
             </div>
         `;
         container.appendChild(card);
