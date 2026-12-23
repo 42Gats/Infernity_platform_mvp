@@ -24,7 +24,11 @@ const DEFAULT_HUB_STATE = {
     activeRunQuests: [],
     companions: { scout: 1, healer: 1, smith: 1, tricks: 1 },
     selectedArtifacts: [],
-    selectedPassives: []
+    selectedPassives: [],
+    // Relances restantes pour la run en cours (rechargées à chaque run
+    // depuis les relances achetées au hub : relaneQuests/Loot/Boss)
+    rerollsRemaining: { quests: 0, loot: 0, boss: 0 },
+    rerollsInitialized: false
 };
 
 let hubState = JSON.parse(JSON.stringify(DEFAULT_HUB_STATE));
@@ -34,7 +38,7 @@ let lootAnimating = false; // Verrou anti-double-clic pour la roulette
 
 let dungeonMapState = {
     currentFloor: 1,
-    scoutVisibleNodes: 1, // Nœuds révélés d'avance grâce à l'Éclaireur (1 à 6)
+    scoutBonus: 0, // Nœuds révélés en plus grâce à l'Éclaireur (0 à 5), par-dessus la vision de base
     nodes: [],            // [{level, rooms: [{id, type, category, desc, edges, x, y}]}]
     currentRoomId: null,  // salle où se trouve le groupe
     visitedPath: [],      // chemin parcouru (ids de salles)
@@ -60,12 +64,81 @@ function pickRarity(ref1, ref10, floor) {
     return Object.keys(probs)[0];
 }
 
+const REROLL_TYPES = {
+    quests: { key: 'relaneQuests', label: 'Quêtes' },
+    loot: { key: 'relaneLoot', label: 'Butin' },
+    boss: { key: 'relaneBoss', label: 'Coffre de boss' }
+};
+
+function normalizeRerolls() {
+    if (!hubState.rerollsInitialized) {
+        // Première fois (ou ancienne sauvegarde) : on part des relances achetées
+        hubState.rerollsRemaining = {
+            quests: hubState.relaneQuests || 0,
+            loot: hubState.relaneLoot || 0,
+            boss: hubState.relaneBoss || 0
+        };
+        hubState.rerollsInitialized = true;
+    }
+    if (!hubState.rerollsRemaining || typeof hubState.rerollsRemaining !== 'object') {
+        hubState.rerollsRemaining = { quests: 0, loot: 0, boss: 0 };
+    }
+    for (const t of Object.keys(REROLL_TYPES)) {
+        hubState.rerollsRemaining[t] = Math.max(0, parseInt(hubState.rerollsRemaining[t]) || 0);
+    }
+}
+
+// Le MJ reste libre de tirer/relancer quand il le souhaite (relances
+// offertes ou gagnées autrement) : le compteur suit simplement les
+// relances achetées au hub, sans jamais bloquer un tirage.
+function useReroll(type) {
+    normalizeRerolls();
+    if (hubState.rerollsRemaining[type] > 0) {
+        hubState.rerollsRemaining[type]--;
+        saveHubState();
+    } else {
+        alert("Aucune relance achetée restante pour cette catégorie. Le MJ peut quand même relancer librement (relance offerte ou gagnée autrement).");
+    }
+}
+function grantReroll(type) {
+    normalizeRerolls();
+    hubState.rerollsRemaining[type]++;
+    saveHubState();
+}
+function resetRerolls() {
+    if (!confirm("Recharger les relances de la run depuis les améliorations du hub ?")) return;
+    hubState.rerollsRemaining = {
+        quests: hubState.relaneQuests || 0,
+        loot: hubState.relaneLoot || 0,
+        boss: hubState.relaneBoss || 0
+    };
+    saveHubState();
+}
+function renderRerollCounters() {
+    normalizeRerolls();
+    const html = `<div class="flex flex-wrap items-center gap-3 text-xs">
+        <span class="text-amber-400 font-bold"><i class="fa-solid fa-rotate-right mr-1"></i>Relances de la run :</span>
+        ${Object.entries(REROLL_TYPES).map(([type, cfg]) => `
+            <span class="flex items-center gap-1.5 bg-infernal-900 border border-infernal-700 rounded-lg px-2.5 py-1.5">
+                <span class="text-stone-300 font-semibold">${cfg.label} : <strong class="${hubState.rerollsRemaining[type] > 0 ? 'text-emerald-300' : 'text-stone-500'}">${hubState.rerollsRemaining[type]}</strong><span class="text-stone-500"> / ${hubState[cfg.key] || 0} achetée(s)</span></span>
+                <button onclick="useReroll('${type}')" title="Marquer une relance comme utilisée" class="bg-red-900 hover:bg-red-800 text-red-100 px-2 py-0.5 rounded font-bold transition">Utilisée</button>
+                <button onclick="grantReroll('${type}')" title="Relance offerte ou gagnée autrement" class="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 px-2 py-0.5 rounded font-bold transition">+ offerte</button>
+            </span>`).join('')}
+        <button onclick="resetRerolls()" title="Nouvelle run : recharger depuis le hub" class="bg-infernal-700 hover:bg-infernal-600 text-stone-200 px-2.5 py-1.5 rounded-lg font-bold transition">↻ Recharger (nouvelle run)</button>
+    </div>`;
+    ['reroll-counters-loot', 'reroll-counters-quests', 'reroll-counters-mj'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = html;
+    });
+}
+
 function loadState() {
     const saved = localStorage.getItem('infernity_state_v5');
     if (saved) {
         try { hubState = { ...JSON.parse(JSON.stringify(DEFAULT_HUB_STATE)), ...JSON.parse(saved) }; } catch(e) { console.error("Erreur chargement save", e); }
     }
     normalizeGroupXp();
+    normalizeRerolls();
     if (!hubState.activeRunQuests || hubState.activeRunQuests.length === 0) {
         mjRollRunQuestsInternal();
     }
@@ -86,7 +159,7 @@ function resetGameDatabase() {
         mjUnlocked = false;
         dungeonMapState = {
             currentFloor: 1,
-            scoutVisibleNodes: 1,
+            scoutBonus: 0,
             nodes: [],
             currentRoomId: null,
             visitedPath: [],
@@ -114,6 +187,7 @@ function applyHubStateToDOM() {
     renderUnlockables();
     renderActiveQuests();
     renderGroupXp();
+    renderRerollCounters();
 }
 
 function setMjCoinsFromInput() {
@@ -180,14 +254,20 @@ function renderHubMjView() {
 function mjIncreaseUpgrade(key, current, max, cost) {
     if (current >= max || !cost) return;
     if (hubState.coins < cost) { alert("PI insuffisantes !"); return; }
-    hubState.coins -= cost; hubState[key] += 1; saveHubState();
+    hubState.coins -= cost; hubState[key] += 1;
+    const rt = Object.keys(REROLL_TYPES).find(t => REROLL_TYPES[t].key === key);
+    if (rt) { normalizeRerolls(); hubState.rerollsRemaining[rt]++; }
+    saveHubState();
 }
 function mjDecreaseUpgrade(key, current, min) {
     if (current <= min) return;
     const upg = window.HUB_UPGRADES_CONFIG.find(u => u.key === key);
     const refundCost = upg.costs[current];
     if (refundCost) hubState.coins += refundCost;
-    hubState[key] -= 1; saveHubState();
+    hubState[key] -= 1;
+    const rt = Object.keys(REROLL_TYPES).find(t => REROLL_TYPES[t].key === key);
+    if (rt) { normalizeRerolls(); hubState.rerollsRemaining[rt] = Math.max(0, hubState.rerollsRemaining[rt] - 1); }
+    saveHubState();
 }
 
 // --- TIRAGE DES 5 QUÊTES DE RUN ---
@@ -378,6 +458,7 @@ function importSave(e) { const fr = new FileReader(); if (e.target.files[0]) { f
 // Le choix d'une salle détermine donc les salles accessibles ensuite.
 
 const DUNGEON_STORAGE_KEY = 'infernity_dungeon_v1';
+const DUNGEON_BASE_VISION = 2; // nœuds révélés par défaut, l'Éclaireur s'ajoute par-dessus
 
 // Poids officiels du wiki (total 35) : combat 77,1 %, la résurrection vaut 0,5.
 const DUNGEON_ROOM_WEIGHTS = [
@@ -537,7 +618,14 @@ function saveDungeonState() {
 function loadDungeonState() {
     try {
         const saved = JSON.parse(localStorage.getItem(DUNGEON_STORAGE_KEY) || 'null');
-        if (saved && Array.isArray(saved.nodes) && saved.nodes.length) dungeonMapState = saved;
+        if (saved && Array.isArray(saved.nodes) && saved.nodes.length) {
+            // Migration : scoutVisibleNodes (vision totale) -> scoutBonus (bonus Éclaireur)
+            if (saved.scoutBonus === undefined) {
+                saved.scoutBonus = Math.max(0, Math.min(5, (saved.scoutVisibleNodes || 1) - DUNGEON_BASE_VISION));
+                delete saved.scoutVisibleNodes;
+            }
+            dungeonMapState = saved;
+        }
     } catch (e) { /* carte illisible : on repart sans parcours */ }
 }
 
@@ -545,7 +633,7 @@ function generateDungeon() {
     const floor = parseInt(document.getElementById('dungeon-floor').value);
     dungeonMapState = {
         currentFloor: floor,
-        scoutVisibleNodes: dungeonMapState.scoutVisibleNodes || 1,
+        scoutBonus: (hubState.discoveredCompanions || []).includes('scout') ? (hubState.companions.scout || 1) : (dungeonMapState.scoutBonus || 0),
         nodes: generateDungeonFloor(floor),
         currentRoomId: 'n0_sanctuaire',
         visitedPath: ['n0_sanctuaire'],
@@ -618,7 +706,7 @@ function mjGenerateNextFloor() {
 }
 
 function mjUpdateScoutVisibility(val) {
-    dungeonMapState.scoutVisibleNodes = parseInt(val) || 1;
+    dungeonMapState.scoutBonus = Math.max(0, Math.min(5, parseInt(val) || 0));
     saveDungeonState();
     renderPlayerDungeonMap();
 }
@@ -632,7 +720,7 @@ function renderPlayerDungeonMap() {
     }
     const floor = dungeonMapState.currentFloor;
     const currentLevel = dungeonCurrentLevel();
-    const scout = dungeonMapState.scoutVisibleNodes || 1;
+    const scout = DUNGEON_BASE_VISION + (dungeonMapState.scoutBonus || 0);
     const reachable = dungeonReachableIds();
     const visited = new Set(dungeonMapState.visitedPath);
     const pathEdges = new Set();
@@ -742,7 +830,7 @@ function renderPlayerDungeonMap() {
                     <div class="flex items-center gap-1.5 bg-infernal-900 px-3 py-1.5 rounded-lg border border-infernal-700 text-xs">
                         <span class="text-amber-400 font-bold"><i class="fa-solid fa-eye"></i> Éclaireur :</span>
                         <select onchange="mjUpdateScoutVisibility(this.value)" class="bg-infernal-800 border border-infernal-600 rounded px-2 py-1 text-white font-bold text-xs focus:outline-none focus:border-amber-500">
-                            ${[1,2,3,4,5,6].map(n => `<option value="${n}" ${scout === n ? 'selected' : ''}>${n} nœud${n > 1 ? 's' : ''}${n === 1 ? ' (standard)' : ''}</option>`).join('')}
+                            ${[0,1,2,3,4,5].map(n => `<option value="${n}" ${(dungeonMapState.scoutBonus || 0) === n ? 'selected' : ''}>+${n} (vision ${DUNGEON_BASE_VISION + n})</option>`).join('')}
                         </select>
                     </div>
                     <button onclick="mjUndoDungeonMove()" ${dungeonMapState.visitedPath.length <= 1 ? 'disabled' : ''} class="bg-infernal-700 hover:bg-infernal-600 disabled:opacity-40 text-stone-200 px-3 py-1.5 rounded-lg text-xs font-bold transition">↩ Annuler le déplacement</button>
@@ -770,10 +858,12 @@ renderPlayerDungeonMap();
 // ===========================
 // LOOT : TABLEAUX DE PROBABILITÉS OFFICIELS
 // ===========================
+// Plus de résultat « aucun » : son ancienne probabilité est convertie en
+// artefact commun garanti (les autres raretés sont inchangées).
 const ARTEFACT_PROBS = {
-    Facile:   { 1: { "Aucun": 60, "Commun": 30, "Peu commun": 9, "Rare": 0.9, "Épique": 0.09, "Légendaire": 0.01 }, 10: { "Aucun": 20, "Commun": 25, "Peu commun": 25, "Rare": 18, "Épique": 9, "Légendaire": 3 } },
-    Moyen:    { 1: { "Aucun": 50, "Commun": 32, "Peu commun": 14, "Rare": 3.5, "Épique": 0.45, "Légendaire": 0.05 }, 10: { "Aucun": 12, "Commun": 22, "Peu commun": 25, "Rare": 23, "Épique": 13, "Légendaire": 5 } },
-    Difficile:{ 1: { "Aucun": 40, "Commun": 32, "Peu commun": 20, "Rare": 6, "Épique": 1.8, "Légendaire": 0.2 }, 10: { "Aucun": 5, "Commun": 15, "Peu commun": 25, "Rare": 27, "Épique": 18, "Légendaire": 10 } }
+    Facile:   { 1: { "Commun": 90, "Peu commun": 9, "Rare": 0.9, "Épique": 0.09, "Légendaire": 0.01 }, 10: { "Commun": 45, "Peu commun": 25, "Rare": 18, "Épique": 9, "Légendaire": 3 } },
+    Moyen:    { 1: { "Commun": 82, "Peu commun": 14, "Rare": 3.5, "Épique": 0.45, "Légendaire": 0.05 }, 10: { "Commun": 34, "Peu commun": 25, "Rare": 23, "Épique": 13, "Légendaire": 5 } },
+    Difficile:{ 1: { "Commun": 72, "Peu commun": 20, "Rare": 6, "Épique": 1.8, "Légendaire": 0.2 }, 10: { "Commun": 20, "Peu commun": 25, "Rare": 27, "Épique": 18, "Légendaire": 10 } }
 };
 
 const PASSIVE_PROBS = {
@@ -884,29 +974,19 @@ function rollLootRoulette() {
     const ref = ARTEFACT_PROBS[diff];
     const rarity = pickRarity(ref[1], ref[10], floor);
     let won = null;
-    if (rarity !== "Aucun") {
-        const pool = window.ALL_ARTIFACTS.filter(a => a.rarity === rarity);
-        if (pool.length) { won = pool[Math.floor(Math.random() * pool.length)]; if (!hubState.foundArtifacts.includes(won.name)) { hubState.foundArtifacts.push(won.name); saveHubState(); } }
-    }
+    const pool = window.ALL_ARTIFACTS.filter(a => a.rarity === rarity);
+    if (pool.length) { won = pool[Math.floor(Math.random() * pool.length)]; if (!hubState.foundArtifacts.includes(won.name)) { hubState.foundArtifacts.push(won.name); saveHubState(); } }
 
     // Construire la piste : 35 items, le gagnant sera exactement au centre (index 17)
     const CENTER_INDEX = 17;
     const items = [];
     for (let i = 0; i < 35; i++) {
-        const r = ["Aucun","Commun","Peu commun","Rare","Épique","Légendaire"][Math.floor(Math.random()*6)];
-        if (r === "Aucun") {
-            items.push({ name: "— Rien —", rarity: "Aucun", effect: "" });
-        } else {
-            const p = window.ALL_ARTIFACTS.filter(a => a.rarity === r);
-            items.push(p.length ? p[Math.floor(Math.random()*p.length)] : window.ALL_ARTIFACTS[0]);
-        }
+        const r = ["Commun","Peu commun","Rare","Épique","Légendaire"][Math.floor(Math.random()*5)];
+        const p = window.ALL_ARTIFACTS.filter(a => a.rarity === r);
+        items.push(p.length ? p[Math.floor(Math.random()*p.length)] : window.ALL_ARTIFACTS[0]);
     }
     // Placer le vrai résultat au centre
-    if (won) {
-        items[CENTER_INDEX] = won;
-    } else {
-        items[CENTER_INDEX] = { name: "— Rien —", rarity: "Aucun", effect: "" };
-    }
+    if (won) items[CENTER_INDEX] = won;
 
     const ITEM_WIDTH = 140;
     const GAP = 16;
@@ -940,7 +1020,7 @@ function rollLootRoulette() {
                 <button onclick="rollLootRoulette()" class="bg-amber-700 hover:bg-amber-600 text-white px-4 py-2 rounded-lg text-xs font-bold transition shadow">Relancer</button>
             </div>`;
         } else {
-            box.innerHTML = `<div class="text-center"><span class="text-xs font-bold text-red-400 uppercase tracking-wider">💨 Aucun Artefact</span><p class="text-xs text-stone-400 my-3">Rien trouvé.</p><button onclick="rollLootRoulette()" class="bg-infernal-700 hover:bg-infernal-600 text-white px-4 py-2 rounded-lg text-xs font-bold transition">Réessayer</button></div>`;
+            box.innerHTML = `<div class="text-center"><span class="text-xs font-bold text-red-400 uppercase tracking-wider">💨 Aucun Artefact</span><p class="text-xs text-stone-400 my-3">Aucun artefact disponible pour cette rareté.</p><button onclick="rollLootRoulette()" class="bg-infernal-700 hover:bg-infernal-600 text-white px-4 py-2 rounded-lg text-xs font-bold transition">Réessayer</button></div>`;
         }
         lootAnimating = false; // Déverrouiller
     }, 6200);
@@ -972,15 +1052,25 @@ function rollBossPassives() {
     }, 2000);
 }
 
-// Appelé quand le joueur choisit un des 3 passifs du coffre de boss
+// Appelé quand le joueur choisit un des 3 passifs du coffre de boss.
+// Le coffre se referme sur le choix : aucun nouveau tirage automatique.
+// (Le MJ peut toujours rouvrir un coffre manuellement s'il le souhaite.)
 function chooseBossPassive(name) {
     if (!hubState.foundPassives.includes(name)) {
         hubState.foundPassives.push(name);
         saveHubState();
     }
-    alert(`Passif "${name}" choisi et ajouté au codex (découvert) !`);
-    // Re-render le coffre pour permettre de relancer si souhaité
-    rollBossPassives();
+    const passive = (window.ALL_PASSIVES || []).find(p => p.name === name);
+    const box = document.getElementById('loot-animation-container');
+    if (box) {
+        box.innerHTML = `<div class="text-center" style="animation: bounceLimited 1.5s ease-out 3;">
+            <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">🏆 Passif de boss choisi !</span>
+            <h4 class="font-black text-white text-lg mb-1">${name}</h4>
+            ${passive ? `<span class="text-[10px] inline-block px-2.5 py-0.5 rounded border ${badgeStyle(passive.rarity)} mb-2">${passive.rarity}</span>
+            <p class="text-xs text-stone-300 text-center mb-3 max-w-md mx-auto">${passive.effect}</p>` : ''}
+            <p class="text-[11px] text-stone-500 italic">Ajouté au codex comme passif découvert (achat définitif au hub).</p>
+        </div>`;
+    }
 }
 
 // --- XP DU GROUPE (PARTAGÉE) & CALCULATEUR DE COMBAT ---
