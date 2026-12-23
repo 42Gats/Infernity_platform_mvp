@@ -241,6 +241,8 @@
 
                 <!-- Zone d'affichage visuel de la carte du donjon -->
                 <p class="text-sm text-stone-400 mb-4">Exploration par nœuds : le groupe part du sanctuaire, choisit une salle à chaque nœud, et ce choix détermine les salles accessibles ensuite, jusqu'au boss. La structure du parcours est visible, mais le type des salles lointaines reste voilé, sauf à portée de l'Éclaireur.</p>
+                <div id="end-run-panel" class="mb-6 bg-infernal-900 border border-emerald-800 rounded-xl p-4"></div>
+
                 <div id="dungeon-map-container" class="bg-infernal-900 border border-infernal-700 rounded-xl p-4 min-h-[450px]">
                     <div class="text-center text-stone-500 py-16 italic text-sm">
                         Aucun parcours généré pour le moment. Le Maître du Jeu doit préparer l'étage depuis ses outils.
@@ -460,6 +462,14 @@
 
                 <div id="reroll-counters-quests" class="mb-4 bg-infernal-900 border border-infernal-700 rounded-xl p-4"></div>
                 <div id="active-quests-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Rempli par JS -->
+                </div>
+
+                <h3 class="text-lg font-black text-white flex items-center gap-2 mt-8 mb-1">
+                    <i class="fa-solid fa-key text-amber-500"></i> Quêtes de Classes & Races en cours
+                </h3>
+                <p class="text-sm text-stone-400 mb-4">Les épreuves de déblocage révélées par les salles mystères, avec leur progression. Elles persistent entre les runs jusqu'à validation.</p>
+                <div id="unlockable-quests-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <!-- Rempli par JS -->
                 </div>
             </div>
