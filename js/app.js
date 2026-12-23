@@ -68,7 +68,9 @@ function loadState() {
     if (!hubState.activeRunQuests || hubState.activeRunQuests.length === 0) {
         mjRollRunQuestsInternal();
     }
-    applyHubStateToDOM();
+    // Persiste l'état chargé/normalisé (et les quêtes tirées au premier
+    // lancement) pour qu'un simple rechargement ne les fasse pas changer.
+    saveHubState();
 }
 
 function saveHubState() {
@@ -855,3 +857,9 @@ function renderGroupXp() {
     const levelInput = document.getElementById('mj-xp-level');
     if (levelInput) levelInput.placeholder = `Niveau actuel : ${level}`;
 }
+
+// --- INITIALISATION ---
+// Les scripts sont chargés en fin de page, après les données : le DOM est
+// prêt. On restaure la sauvegarde locale (ou l'état par défaut au premier
+// lancement) et on rend toute l'interface, sans import manuel.
+loadState();
