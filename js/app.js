@@ -379,15 +379,15 @@ function importSave(e) { const fr = new FileReader(); if (e.target.files[0]) { f
 
 const DUNGEON_STORAGE_KEY = 'infernity_dungeon_v1';
 
-// Poids officiels du wiki (total 36,5) : la résurrection vaut 0,5, pas 1.
+// Poids officiels du wiki (total 35) : combat 77,1 %, la résurrection vaut 0,5.
 const DUNGEON_ROOM_WEIGHTS = [
-    { type: 'Combat (Facile)', weight: 10 },
-    { type: 'Combat (Moyen)', weight: 10 },
-    { type: 'Combat (Difficile)', weight: 10 },
-    { type: 'Défi', weight: 2 },
+    { type: 'Combat (Facile)', weight: 9 },
+    { type: 'Combat (Moyen)', weight: 9 },
+    { type: 'Combat (Difficile)', weight: 9 },
+    { type: 'Défi', weight: 2.5 },
     { type: 'Repos', weight: 2 },
-    { type: "Sacrifice d'artefact", weight: 1 },
-    { type: 'Mystère', weight: 1 },
+    { type: "Sacrifice d'artefact", weight: 1.5 },
+    { type: 'Mystère', weight: 1.5 },
     { type: 'Résurrection', weight: 0.5 }
 ];
 
