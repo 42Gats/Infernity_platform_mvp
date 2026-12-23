@@ -28,7 +28,10 @@ const DEFAULT_HUB_STATE = {
     // Relances restantes pour la run en cours (rechargées à chaque run
     // depuis les relances achetées au hub : relaneQuests/Loot/Boss)
     rerollsRemaining: { quests: 0, loot: 0, boss: 0 },
-    rerollsInitialized: false
+    rerollsInitialized: false,
+    runStartFloor: 1, // étage de départ de la run en cours (téléporteur)
+    runEnded: false, // garde-fou anti-double-versement de fin de run
+    runHistory: [] // bilans des runs terminées
 };
 
 let hubState = JSON.parse(JSON.stringify(DEFAULT_HUB_STATE));
@@ -132,6 +135,116 @@ function renderRerollCounters() {
     });
 }
 
+// ===========================
+// FIN DE RUN : PI DE PROGRESSION, BONUS, QUÊTES
+// PI = min(15 x (étage final - 1) + salle, 2 x salles terminées)
+// + bonus de premier étage (1 PI par tranche de 2 salles, si la run
+// se termine à l'étage 1) + quêtes réussies (10/20/30 PI).
+// Le plafond empêche le farm par téléporteur sans punir les runs
+// profondes : on ne gagne jamais de PI pour des salles non jouées.
+// ===========================
+function computeRunPi(startFloor, endFloor, endRoom, questPi, adjustment) {
+    startFloor = Math.max(1, Math.min(10, parseInt(startFloor) || 1));
+    endFloor = Math.max(startFloor, Math.min(10, parseInt(endFloor) || startFloor));
+    endRoom = Math.max(0, Math.min(10, parseInt(endRoom) || 0));
+    const rooms = (endFloor - startFloor) * 10 + endRoom;
+    const depth = 15 * (endFloor - 1) + endRoom;
+    const progression = Math.min(depth, 2 * rooms);
+    const floor1Bonus = (startFloor === 1 && endFloor === 1) ? Math.ceil(endRoom / 2) : 0;
+    const quests = Math.max(0, parseInt(questPi) || 0);
+    const adj = parseInt(adjustment) || 0;
+    return { rooms, depth, progression, floor1Bonus, quests, adjustment: adj,
+             total: Math.max(0, progression + floor1Bonus + quests + adj) };
+}
+
+function endRunDefaults() {
+    const cur = dungeonRoomById(dungeonMapState.currentRoomId);
+    let endFloor = dungeonMapState.currentFloor || 1;
+    let endRoom = cur ? cur.level : 0;
+    if (endRoom === 0 && endFloor > (hubState.runStartFloor || 1)) { endFloor -= 1; endRoom = 10; }
+    return { start: hubState.runStartFloor || 1, endFloor, endRoom };
+}
+
+function renderEndRunPanel() {
+    const el = document.getElementById('end-run-panel');
+    if (!el) return;
+    if (hubState.runEnded) {
+        const last = (hubState.runHistory || [])[hubState.runHistory.length - 1];
+        el.innerHTML = `<div class="text-center py-2">
+            <span class="text-xs font-bold text-emerald-300 uppercase tracking-wider">✅ Run terminée et PI versés</span>
+            ${last ? `<p class="text-xs text-stone-300 mt-2">${last.outcome} — étage ${last.startFloor} → étage ${last.endFloor}, salle ${last.endRoom} : <strong class="text-amber-300">+${last.total} PI</strong> (progression ${last.progression}${last.floor1Bonus ? `, bonus étage 1 +${last.floor1Bonus}` : ''}, quêtes ${last.quests}${last.adjustment ? `, ajustement MJ ${last.adjustment > 0 ? '+' : ''}${last.adjustment}` : ''})</p>` : ''}
+            <p class="text-[11px] text-stone-500 italic mt-1">Générez l'étage de départ de la prochaine run (bouton « Générer l'étage » ci-dessus) pour rouvrir le panneau.</p>
+        </div>`;
+        return;
+    }
+    const d = endRunDefaults();
+    const quests = (hubState.activeRunQuests || []).map(id => (window.ALL_QUESTS || []).find(q => q.id === id)).filter(Boolean);
+    const num = (id, val, min, max) => `<input type="number" id="${id}" value="${val}" min="${min}" max="${max}" onchange="updateEndRunPreview()" class="w-16 bg-infernal-800 border border-infernal-600 rounded px-2 py-1 text-white font-bold text-xs text-center focus:outline-none focus:border-amber-500">`;
+    el.innerHTML = `
+        <div class="flex flex-wrap items-center gap-4 text-xs">
+            <span class="text-amber-400 font-bold"><i class="fa-solid fa-flag-checkered mr-1"></i>Fin de run :</span>
+            <label class="text-stone-300">Issue
+                <select id="er-outcome" class="bg-infernal-800 border border-infernal-600 rounded px-2 py-1 text-white font-bold text-xs focus:outline-none focus:border-amber-500">
+                    <option>Défaite</option><option>Victoire</option><option>Abandon</option>
+                </select></label>
+            <label class="text-stone-300">Étage de départ ${num('er-start', d.start, 1, 10)}</label>
+            <label class="text-stone-300">Dernier étage ${num('er-end-floor', d.endFloor, 1, 10)}</label>
+            <label class="text-stone-300">Dernière salle terminée ${num('er-end-room', d.endRoom, 0, 10)}</label>
+            <label class="text-stone-300">Ajustement MJ (PI) ${num('er-adjust', 0, -999, 999)}</label>
+        </div>
+        <div class="mt-3 text-xs">
+            <span class="text-stone-400 font-semibold">Quêtes réussies :</span>
+            <div class="flex flex-wrap gap-2 mt-1.5">
+                ${quests.length ? quests.map(q => `<label class="flex items-center gap-1.5 bg-infernal-800 border border-infernal-700 rounded-lg px-2.5 py-1.5 cursor-pointer text-stone-200"><input type="checkbox" class="er-quest" value="${q.reward}" onchange="updateEndRunPreview()"> ${q.name} <span class="text-amber-300 font-bold">+${q.reward} PI</span></label>`).join('') : '<span class="text-stone-500 italic">Aucune quête active.</span>'}
+            </div>
+        </div>
+        <div id="er-preview" class="mt-3 text-xs text-stone-300"></div>
+        <button onclick="confirmEndRun()" class="mt-3 bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold transition shadow">Terminer la run et verser les PI</button>
+        <span class="text-[11px] text-stone-500 italic ml-2">Verse les PI, enregistre le bilan, puis remet XP, relances, quêtes et loadout à zéro pour la prochaine run.</span>`;
+    updateEndRunPreview();
+}
+
+function readEndRunInputs() {
+    const questPi = [...document.querySelectorAll('.er-quest')].filter(c => c.checked).reduce((a, c) => a + (parseInt(c.value) || 0), 0);
+    return {
+        outcome: document.getElementById('er-outcome').value,
+        start: parseInt(document.getElementById('er-start').value) || 1,
+        endFloor: parseInt(document.getElementById('er-end-floor').value) || 1,
+        endRoom: parseInt(document.getElementById('er-end-room').value) || 0,
+        questPi,
+        adjustment: parseInt(document.getElementById('er-adjust').value) || 0
+    };
+}
+
+function updateEndRunPreview() {
+    const el = document.getElementById('er-preview');
+    if (!el) return;
+    const i = readEndRunInputs();
+    const r = computeRunPi(i.start, i.endFloor, i.endRoom, i.questPi, i.adjustment);
+    el.innerHTML = `Salles terminées : <strong class="text-white">${r.rooms}</strong> · Progression : <strong class="text-white">${r.progression} PI</strong>${r.progression < r.depth ? ` <span class="text-stone-500">(plafond 2 PI/salle, profondeur brute ${r.depth})</span>` : ''}${r.floor1Bonus ? ` · Bonus étage 1 : <strong class="text-white">+${r.floor1Bonus} PI</strong>` : ''} · Quêtes : <strong class="text-white">${r.quests} PI</strong>${r.adjustment ? ` · Ajustement MJ : <strong class="text-white">${r.adjustment > 0 ? '+' : ''}${r.adjustment} PI</strong>` : ''} · <span class="text-amber-300 font-black">Total : +${r.total} PI</span>`;
+}
+
+function confirmEndRun() {
+    if (hubState.runEnded) return;
+    const i = readEndRunInputs();
+    const r = computeRunPi(i.start, i.endFloor, i.endRoom, i.questPi, i.adjustment);
+    if (!confirm(`Terminer la run (${i.outcome.toLowerCase()}) et verser ${r.total} PI ?\n\nProgression ${r.progression} + bonus étage 1 ${r.floor1Bonus} + quêtes ${r.quests} + ajustement ${r.adjustment}.\nXP, relances, quêtes et loadout seront remis à zéro.`)) return;
+    hubState.coins += r.total;
+    hubState.runHistory = hubState.runHistory || [];
+    hubState.runHistory.push({ date: new Date().toISOString(), outcome: i.outcome,
+        startFloor: i.start, endFloor: i.endFloor, endRoom: i.endRoom,
+        progression: r.progression, floor1Bonus: r.floor1Bonus, quests: r.quests,
+        adjustment: r.adjustment, total: r.total });
+    hubState.runEnded = true;
+    hubState.currentLevel = hubState.startLevel || 1;
+    hubState.currentXp = 0;
+    hubState.rerollsRemaining = { quests: hubState.relaneQuests || 0, loot: hubState.relaneLoot || 0, boss: hubState.relaneBoss || 0 };
+    hubState.selectedArtifacts = [];
+    hubState.selectedPassives = [];
+    mjRollRunQuestsInternal();
+    saveHubState();
+}
+
 function loadState() {
     const saved = localStorage.getItem('infernity_state_v5');
     if (saved) {
@@ -188,6 +301,7 @@ function applyHubStateToDOM() {
     renderActiveQuests();
     renderGroupXp();
     renderRerollCounters();
+    renderEndRunPanel();
 }
 
 function setMjCoinsFromInput() {
@@ -631,6 +745,7 @@ function loadDungeonState() {
 
 function generateDungeon() {
     const floor = parseInt(document.getElementById('dungeon-floor').value);
+    if (hubState.runEnded) { hubState.runEnded = false; hubState.runStartFloor = floor; saveHubState(); }
     dungeonMapState = {
         currentFloor: floor,
         scoutBonus: (hubState.discoveredCompanions || []).includes('scout') ? (hubState.companions.scout || 1) : (dungeonMapState.scoutBonus || 0),
