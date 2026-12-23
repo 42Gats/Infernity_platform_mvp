@@ -60,6 +60,17 @@
             z-index: 20;
             box-shadow: 0 0 10px #ef4444;
         }
+        /* Carte du donjon (exploration par nœuds) */
+        .dungeon-room { transition: transform .15s ease, box-shadow .15s ease; cursor: pointer; z-index: 2; }
+        .dungeon-room:hover { transform: translate(-50%, -50%) scale(1.14); z-index: 3; }
+        @keyframes dungeonPulse {
+            0%, 100% { box-shadow: 0 0 0 2px rgba(251,191,36,.85), 0 0 10px rgba(251,191,36,.25); }
+            50% { box-shadow: 0 0 0 4px rgba(251,191,36,.45), 0 0 22px rgba(251,191,36,.55); }
+        }
+        .dungeon-room-reachable { animation: dungeonPulse 1.6s ease-in-out infinite; }
+        @keyframes dungeonEdgeFlow { to { stroke-dashoffset: -24; } }
+        .dungeon-edge-next { animation: dungeonEdgeFlow 1s linear infinite; }
+        .dungeon-scroll { scrollbar-color: #7f1d1d #1a0808; }
         .roulette-pointer::before {
             content: '';
             position: absolute;
@@ -229,7 +240,8 @@
                 </div>
 
                 <!-- Zone d'affichage visuel de la carte du donjon -->
-                <div id="dungeon-map-container" class="bg-infernal-900 border border-infernal-700 rounded-xl p-6 min-h-[450px] overflow-x-auto flex flex-col items-center justify-center">
+                <p class="text-sm text-stone-400 mb-4">Exploration par nœuds : le groupe part du sanctuaire, choisit une salle à chaque nœud, et ce choix détermine les salles accessibles ensuite, jusqu'au boss. La structure du parcours est visible, mais le type des salles lointaines reste voilé, sauf à portée de l'Éclaireur.</p>
+                <div id="dungeon-map-container" class="bg-infernal-900 border border-infernal-700 rounded-xl p-4 min-h-[450px]">
                     <div class="text-center text-stone-500 py-16 italic text-sm">
                         Aucun parcours généré pour le moment. Le Maître du Jeu doit préparer l'étage depuis ses outils.
                     </div>
@@ -630,8 +642,6 @@
                                 <option value="4">Étage 4</option>
                                 <option value="5">Étage 5</option>
                                 <option value="6">Étage 6</option>
-                                <option value="6">Étage 6</option>
-                                <option value="7">Étage 7</option>
                                 <option value="7">Étage 7</option>
                                 <option value="8">Étage 8</option>
                                 <option value="9">Étage 9</option>
