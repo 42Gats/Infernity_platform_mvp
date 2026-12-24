@@ -8,8 +8,8 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "3 Dryads (600 XP)",
             "6 Orcs (600 XP)",
             "3 Animated Armors (600 XP)",
-            "3 Black Bears, 2 Brown Bears (700 XP)",
-            "1 Goblin Boss, 10 Goblins (700 XP)"
+            "2 Black Bears, 2 Brown Bears (600 XP)",
+            "1 Goblin Boss, 4 Goblins, 1 Bugbear (600 XP)"
         ],
         "Moyen": [
             "3 Brown Bears, 1 Polar Bear (1050 XP)",
@@ -38,13 +38,13 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "3 Wereboars (3300 XP - Étage 2)",
             "1 Chimera, 1 Lamia (3400 XP - Étage 2)",
             "1 Wyvern, 2 Griffons (3200 XP - Étage 2)",
-            "7 Gargoyles (3150 XP - Étage 2)",
+            "4 Gargoyles, 2 Phase Spiders (3200 XP - Étage 2)",
             "1 Troll, 3 Ogres (3150 XP - Étage 2)"
         ],
         "Difficile": [
-            "1 Frost Giant (3900 XP - Étage 2)",
-            "1 Spirit Naga (3900 XP - Étage 2)",
-            "1 T. Rex (3900 XP - Étage 2)",
+            "1 Frost Giant, 2 Ice Mephits (4100 XP - Étage 2)",
+            "1 Spirit Naga, 2 Specters (4300 XP - Étage 2)",
+            "1 T. Rex, 2 Pteranodons (4000 XP - Étage 2)",
             "2 Trolls, 1 Ogre (4050 XP - Étage 2)",
             "1 Chimera, 1 Troll (4100 XP - Étage 2)"
         ],
