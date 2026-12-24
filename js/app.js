@@ -710,11 +710,46 @@ function pickDungeonRoomType() {
     return DUNGEON_ROOM_WEIGHTS[0].type;
 }
 
+// Modificateurs de salle : visibles sur la carte dès la révélation, pour que
+// le choix du chemin soit éclairé. Jamais deux de la même famille, immunité
+// réservée aux combats difficiles, aucun modificateur sur le boss.
+function modifierTier(floor) { return floor <= 3 ? 0 : (floor <= 7 ? 1 : 2); }
+
+function rollOneModifier(difficulty, excludedFamilies) {
+    const pool = window.ROOM_MODIFIERS.filter(m =>
+        !excludedFamilies.includes(m.family) && (!m.difficileOnly || difficulty === 'Difficile'));
+    const m = pool[Math.floor(Math.random() * pool.length)];
+    const rolled = { id: m.id };
+    if (m.element) rolled.element = window.MODIFIER_ELEMENTS[Math.floor(Math.random() * window.MODIFIER_ELEMENTS.length)];
+    return rolled;
+}
+
+function rollRoomModifiers(difficulty) {
+    const chances = window.MODIFIER_CHANCES[difficulty];
+    if (!chances || Math.random() >= chances.first) return [];
+    const first = rollOneModifier(difficulty, []);
+    const modifiers = [first];
+    if (Math.random() < chances.second) {
+        const firstDef = window.ROOM_MODIFIERS.find(m => m.id === first.id);
+        modifiers.push(rollOneModifier(difficulty, [firstDef.family]));
+    }
+    return modifiers;
+}
+
+function modifierDisplay(modifier, floor) {
+    const def = window.ROOM_MODIFIERS.find(m => m.id === modifier.id);
+    if (!def) return { name: modifier.id, desc: '', icon: 'fa-triangle-exclamation' };
+    let desc = def.desc;
+    if (def.values) desc = desc.replace('{v}', def.values[modifierTier(floor)]);
+    if (modifier.element) desc = desc.replace('{element}', modifier.element);
+    return { name: def.name + (modifier.element ? ' (' + modifier.element + ')' : ''), desc, icon: def.icon };
+}
+
 function drawDungeonRoomContent(type, floor) {
     const pick = arr => arr[Math.floor(Math.random() * arr.length)];
     if (type.startsWith('Combat')) {
         const d = type.includes('Facile') ? 'Facile' : (type.includes('Moyen') ? 'Moyen' : 'Difficile');
-        return { category: 'Combat', desc: `Combat ${d} : ${pick(window.CATALOG_COMBATS_BY_FLOOR[floor][d])}` };
+        return { category: 'Combat', modifiers: rollRoomModifiers(d), desc: `Combat ${d} : ${pick(window.CATALOG_COMBATS_BY_FLOOR[floor][d])}` };
     }
     if (type === 'Défi') return { category: 'Défi', desc: pick(window.CATALOG_DEFIS) };
     if (type === 'Mystère') return { category: 'Mystère', desc: pick(window.CATALOG_MYSTERES) };
@@ -923,6 +958,26 @@ function mjGenerateNextFloor() {
     generateDungeon();
 }
 
+function mjRerollRoomModifier(roomId, index) {
+    const found = dungeonRoomById(roomId);
+    if (!found || !found.room.modifiers || !found.room.modifiers[index]) return;
+    const d = found.room.type.includes('Facile') ? 'Facile' : (found.room.type.includes('Moyen') ? 'Moyen' : 'Difficile');
+    const otherFamilies = found.room.modifiers
+        .filter((_, i) => i !== index)
+        .map(m => (window.ROOM_MODIFIERS.find(x => x.id === m.id) || {}).family);
+    found.room.modifiers[index] = rollOneModifier(d, otherFamilies);
+    saveDungeonState();
+    renderPlayerDungeonMap();
+}
+
+function mjRemoveRoomModifier(roomId, index) {
+    const found = dungeonRoomById(roomId);
+    if (!found || !found.room.modifiers) return;
+    found.room.modifiers.splice(index, 1);
+    saveDungeonState();
+    renderPlayerDungeonMap();
+}
+
 function mjUpdateScoutVisibility(val) {
     dungeonMapState.scoutBonus = Math.max(0, Math.min(5, parseInt(val) || 0));
     saveDungeonState();
@@ -995,6 +1050,7 @@ function renderPlayerDungeonMap() {
                 style="left:${room.x}px;top:${room.y}px;width:${size}px;height:${size}px;background:#1c0a0a;border-color:${meta.color};color:${meta.color};opacity:${isPast ? 0.35 : 1};${ring}">
                 <i class="fa-solid ${meta.icon} ${room.type === 'Boss' ? 'text-xl' : 'text-base'}"></i>
                 ${isCurrent ? '<span class="absolute -top-2 -right-2 text-sm">📍</span>' : ''}
+                ${revealed && room.modifiers && room.modifiers.length ? `<span class="absolute -bottom-2 -right-2 text-[10px] font-black bg-amber-500 text-stone-900 rounded-full px-1.5 py-0.5" title="Modificateur de salle">⚠${room.modifiers.length > 1 ? '×' + room.modifiers.length : ''}</span>` : ''}
             </button>
             ${revealed ? `<div class="absolute -translate-x-1/2 text-[9px] font-semibold text-stone-400 whitespace-nowrap pointer-events-none" style="left:${room.x}px;top:${room.y + size / 2 + 3}px;opacity:${isPast ? 0.35 : 1}">${meta.label}</div>` : ''}`;
         });
@@ -1017,6 +1073,7 @@ function renderPlayerDungeonMap() {
                 ${isReachable ? '<span class="px-2 py-0.5 rounded bg-emerald-900 text-emerald-200 font-bold">Accessible depuis la position actuelle</span>' : ''}
             </div>
             <p class="text-stone-300">${showDesc ? room.desc : (revealed ? 'Le contenu exact de cette salle sera révélé par le MJ à l\'entrée.' : 'Au-delà de la portée de l\'Éclaireur : type inconnu, mais ses connexions sont visibles sur la carte.')}</p>
+            ${revealed && room.modifiers && room.modifiers.length ? `<div class="space-y-1">${room.modifiers.map((m, i) => { const d = modifierDisplay(m, floor); return `<div class="flex flex-wrap items-center gap-2 bg-amber-950/60 border border-amber-800 rounded-lg px-2.5 py-1.5"><span class="font-black text-amber-300">⚠ <i class="fa-solid ${d.icon}"></i> ${d.name}</span><span class="text-amber-100/80">${d.desc}</span>${mjUnlocked ? `<span class="ml-auto flex gap-1"><button onclick="mjRerollRoomModifier('${room.id}', ${i})" class="bg-amber-800 hover:bg-amber-700 text-white px-2 py-0.5 rounded font-bold">Retirer au sort</button><button onclick="mjRemoveRoomModifier('${room.id}', ${i})" class="bg-stone-700 hover:bg-stone-600 text-white px-2 py-0.5 rounded font-bold">Retirer</button></span>` : ''}</div>`; }).join('')}</div>` : ''}
             ${isReachable && mjUnlocked ? `<button onclick="dungeonMovePartyTo('${room.id}')" class="bg-red-800 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg font-bold transition">Déplacer le groupe ici ➔</button>` : ''}
             ${room.type === 'Boss' && room.id === dungeonMapState.currentRoomId ? `<div class="flex flex-wrap items-center gap-2 pt-1"><span class="text-amber-300 font-bold">👑 Le groupe affronte le boss de l'étage ${floor}.</span>${mjUnlocked && floor < 10 ? `<button onclick="mjGenerateNextFloor()" class="bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg font-bold transition">Générer l'étage ${floor + 1} ➔</button>` : ''}</div>` : ''}
         </div>`;
@@ -1027,13 +1084,14 @@ function renderPlayerDungeonMap() {
             const t = dungeonRoomById(id);
             const revealed = isRevealed(t.room, t.level);
             const meta = DUNGEON_TYPE_META[revealed ? t.room.type : 'Inconnu'];
-            return `<button onclick="dungeonSelectRoom('${id}')" class="px-2.5 py-1.5 rounded-lg border font-bold transition hover:bg-infernal-700" style="border-color:${meta.color};color:${meta.color}"><i class="fa-solid ${meta.icon} mr-1"></i>${revealed ? meta.label : 'Inconnu'}${mjUnlocked ? ' ➔' : ''}</button>`;
+            return `<button onclick="dungeonSelectRoom('${id}')" class="px-2.5 py-1.5 rounded-lg border font-bold transition hover:bg-infernal-700" style="border-color:${meta.color};color:${meta.color}"><i class="fa-solid ${meta.icon} mr-1"></i>${revealed ? meta.label : 'Inconnu'}${revealed && t.room.modifiers && t.room.modifiers.length ? ' ⚠' + (t.room.modifiers.length > 1 ? '×' + t.room.modifiers.length : '') : ''}${mjUnlocked ? ' ➔' : ''}</button>`;
         }).join('')}
     </div>` : '';
 
     const legendHtml = `<div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-stone-400">
         ${Object.values(DUNGEON_TYPE_META).filter(m => m.label !== 'Inconnu').map(m => `<span><i class="fa-solid ${m.icon} mr-1" style="color:${m.color}"></i>${m.label}</span>`).join('')}
         <span><i class="fa-solid fa-question mr-1 text-stone-500"></i>Hors de portée de l'Éclaireur</span>
+        <span class="text-amber-400 font-bold">⚠ Modificateur de salle (ennemis renforcés)</span>
     </div>`;
 
     c.innerHTML = `<div class="w-full space-y-4">
