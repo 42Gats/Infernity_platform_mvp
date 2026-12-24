@@ -15,12 +15,12 @@ window.ROOM_MODIFIERS = [
     { id: 'mod_regeneration', name: 'Régénération', family: 'Défensif', icon: 'fa-seedling', values: [3, 6, 10], desc: 'Au début de leur tour, les ennemis récupèrent {v} PV (sauf s’ils ont subi des dégâts de feu ou d’acide depuis leur dernier tour).' },
     { id: 'mod_resistance', name: 'Résistance élémentaire', family: 'Élémentaire', icon: 'fa-droplet', element: true, desc: 'Les ennemis ont la résistance aux dégâts de {element}.' },
     { id: 'mod_immunite', name: 'Immunité élémentaire', family: 'Élémentaire', icon: 'fa-ban', element: true, difficileOnly: true, desc: 'Les ennemis ont l’immunité aux dégâts de {element}.' },
-    { id: 'mod_celerite', name: 'Célérité', family: 'Mobilité', icon: 'fa-wind', desc: '+3 m de déplacement et avantage aux jets d’initiative pour les ennemis.' },
+    { id: 'mod_celerite', name: 'Célérité', family: 'Mobilité', icon: 'fa-wind', desc: '+10 feet de déplacement et avantage aux jets d’initiative pour les ennemis.' },
     { id: 'mod_insaisissable', name: 'Insaisissable', family: 'Mobilité', icon: 'fa-ghost', desc: 'Les attaques d’opportunité contre les ennemis sont impossibles.' },
     { id: 'mod_epines', name: 'Épines', family: 'Mobilité', icon: 'fa-triangle-exclamation', values: [2, 4, 6], desc: 'Un attaquant au corps à corps qui touche un ennemi subit {v} dégâts perforants.' },
-    { id: 'mod_volatile', name: 'Volatile', family: 'Mobilité', icon: 'fa-bomb', values: [5, 10, 15], desc: 'À leur mort, les ennemis explosent : {v} dégâts de feu dans un rayon de 3 m (jet de sauvegarde de Dextérité DD 13 pour moitié).' },
+    { id: 'mod_volatile', name: 'Volatile', family: 'Mobilité', icon: 'fa-bomb', values: [5, 10, 15], desc: 'À leur mort, les ennemis explosent : {v} dégâts de feu dans un rayon de 10 feet (jet de sauvegarde de Dextérité DD 13 pour moitié).' },
     { id: 'mod_sanguinaire', name: 'Sanguinaire', family: 'Mobilité', icon: 'fa-droplet', values: [2, 4, 6], desc: 'Quand un ennemi inflige des dégâts, il récupère {v} PV.' },
-    { id: 'mod_colossal', name: 'Colossal', family: 'Mobilité', icon: 'fa-up-right-and-down-left-from-center', desc: 'Taille des ennemis augmentée d’une catégorie, +25 % de PV et allonge +1,5 m.' }
+    { id: 'mod_colossal', name: 'Colossal', family: 'Mobilité', icon: 'fa-up-right-and-down-left-from-center', desc: 'Taille des ennemis augmentée d’une catégorie, +25 % de PV et allonge +5 feet.' }
 ];
 
 // Probabilités de tirage par difficulté (le boss n’a jamais de modificateur).
