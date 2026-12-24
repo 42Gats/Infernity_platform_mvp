@@ -745,11 +745,22 @@ function modifierDisplay(modifier, floor) {
     return { name: def.name + (modifier.element ? ' (' + modifier.element + ')' : ''), desc, icon: def.icon };
 }
 
-function drawDungeonRoomContent(type, floor) {
+function drawDungeonRoomContent(type, floor, playerCount) {
     const pick = arr => arr[Math.floor(Math.random() * arr.length)];
     if (type.startsWith('Combat')) {
         const d = type.includes('Facile') ? 'Facile' : (type.includes('Moyen') ? 'Moyen' : 'Difficile');
-        return { category: 'Combat', modifiers: rollRoomModifiers(d), desc: `Combat ${d} : ${pick(window.CATALOG_COMBATS_BY_FLOOR[floor][d])}` };
+        const base = pick(window.CATALOG_COMBATS_BY_FLOOR[floor][d]);
+        // Renforts selon le nombre de joueurs (catalogue calibré pour 3,
+        // minimum) : +1 renfort par joueur supplémentaire, intégré à la
+        // composition générée pour ne rien avoir à adapter à la table.
+        const extra = Math.max(0, (playerCount || 3) - 3);
+        if (!extra) return { category: 'Combat', modifiers: rollRoomModifiers(d), desc: `Combat ${d} : ${base}` };
+        const renfort = window.COMBAT_REINFORCEMENTS[floor][d];
+        const baseXp = parseInt((base.match(/(\d+) XP/) || [0, 0])[1]);
+        const totalXp = baseXp + extra * renfort.xp;
+        const baseText = base.replace(/\s*\(\d+ XP[^)]*\)/, '');
+        const renfortText = extra > 1 ? `${extra} \u00d7 (${renfort.text})` : renfort.text;
+        return { category: 'Combat', modifiers: rollRoomModifiers(d), desc: `Combat ${d} (${playerCount} joueurs) : ${baseText}, renfort : ${renfortText} (${totalXp} XP)` };
     }
     if (type === 'Défi') return { category: 'Défi', desc: pick(window.CATALOG_DEFIS) };
     if (type === 'Mystère') return { category: 'Mystère', desc: pick(window.CATALOG_MYSTERES) };
@@ -806,7 +817,7 @@ function connectDungeonLayers(fromRooms, toRooms) {
     });
 }
 
-function generateDungeonFloor(floor) {
+function generateDungeonFloor(floor, playerCount) {
     const nodes = [];
     // Nœud 0 : Sanctuaire
     const sanctuary = {
@@ -824,7 +835,7 @@ function generateDungeonFloor(floor) {
             const type = pickDungeonRoomType();
             rooms.push({
                 id: `n${level}_r${i}`, type, edges: [],
-                ...drawDungeonRoomContent(type, floor),
+                ...drawDungeonRoomContent(type, floor, playerCount),
                 ...dungeonRoomPosition(level, i, count)
             });
         }
@@ -883,11 +894,14 @@ function loadDungeonState() {
 
 function generateDungeon() {
     const floor = parseInt(document.getElementById('dungeon-floor').value);
+    const playerSelect = document.getElementById('dungeon-players');
+    const playerCount = playerSelect ? Math.max(3, parseInt(playerSelect.value) || 3) : 3;
     if (hubState.runEnded) { hubState.runEnded = false; hubState.runStartFloor = floor; saveHubState(); }
     dungeonMapState = {
         currentFloor: floor,
         scoutBonus: (hubState.discoveredCompanions || []).includes('scout') ? (hubState.companions.scout || 1) : (dungeonMapState.scoutBonus || 0),
-        nodes: generateDungeonFloor(floor),
+        playerCount,
+        nodes: generateDungeonFloor(floor, playerCount),
         currentRoomId: 'n0_sanctuaire',
         visitedPath: ['n0_sanctuaire'],
         selectedRoomId: null
@@ -910,7 +924,7 @@ function renderDungeonMjSummary() {
         .join(' ');
     out.innerHTML = `<div class="text-xs space-y-3">
         <div class="flex justify-between items-center pb-2 border-b border-infernal-700">
-            <h4 class="font-bold text-amber-400">Parcours généré — Étage ${dungeonMapState.currentFloor}</h4>
+            <h4 class="font-bold text-amber-400">Parcours généré — Étage ${dungeonMapState.currentFloor} · ${dungeonMapState.playerCount || 3} joueurs</h4>
             <span class="text-stone-400">${rooms.length} salles, sanctuaire et boss inclus</span>
         </div>
         <div class="flex flex-wrap gap-1.5">${stats}</div>
@@ -1075,7 +1089,7 @@ function renderPlayerDungeonMap() {
             <p class="text-stone-300">${showDesc ? room.desc : (revealed ? 'Le contenu exact de cette salle sera révélé par le MJ à l\'entrée.' : 'Au-delà de la portée de l\'Éclaireur : type inconnu, mais ses connexions sont visibles sur la carte.')}</p>
             ${revealed && room.modifiers && room.modifiers.length ? `<div class="space-y-1">${room.modifiers.map((m, i) => { const d = modifierDisplay(m, floor); return `<div class="flex flex-wrap items-center gap-2 bg-amber-950/60 border border-amber-800 rounded-lg px-2.5 py-1.5"><span class="font-black text-amber-300">⚠ <i class="fa-solid ${d.icon}"></i> ${d.name}</span><span class="text-amber-100/80">${d.desc}</span>${mjUnlocked ? `<span class="ml-auto flex gap-1"><button onclick="mjRerollRoomModifier('${room.id}', ${i})" class="bg-amber-800 hover:bg-amber-700 text-white px-2 py-0.5 rounded font-bold">Retirer au sort</button><button onclick="mjRemoveRoomModifier('${room.id}', ${i})" class="bg-stone-700 hover:bg-stone-600 text-white px-2 py-0.5 rounded font-bold">Retirer</button></span>` : ''}</div>`; }).join('')}</div>` : ''}
             ${isReachable && mjUnlocked ? `<button onclick="dungeonMovePartyTo('${room.id}')" class="bg-red-800 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg font-bold transition">Déplacer le groupe ici ➔</button>` : ''}
-            ${room.type === 'Boss' && room.id === dungeonMapState.currentRoomId ? `<div class="flex flex-wrap items-center gap-2 pt-1"><span class="text-amber-300 font-bold">👑 Le groupe affronte le boss de l'étage ${floor}.</span>${mjUnlocked && floor < 10 ? `<button onclick="mjGenerateNextFloor()" class="bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg font-bold transition">Générer l'étage ${floor + 1} ➔</button>` : ''}</div>` : ''}
+            ${room.type === 'Boss' && room.id === dungeonMapState.currentRoomId ? `<div class="flex flex-wrap items-center gap-2 pt-1"><span class="text-amber-300 font-bold">👑 Le groupe affronte le boss de l'étage ${floor}.${(dungeonMapState.playerCount || 3) > 3 ? ` PV du boss \u00d7 ${(1 + 0.3 * ((dungeonMapState.playerCount || 3) - 3)).toFixed(1).replace('.', ',')} (${dungeonMapState.playerCount} joueurs).` : ''}</span>${mjUnlocked && floor < 10 ? `<button onclick="mjGenerateNextFloor()" class="bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg font-bold transition">Générer l'étage ${floor + 1} ➔</button>` : ''}</div>` : ''}
         </div>`;
     }
     const choicesHtml = reachable.length ? `<div class="flex flex-wrap items-center gap-2 text-xs">
@@ -1097,7 +1111,7 @@ function renderPlayerDungeonMap() {
     c.innerHTML = `<div class="w-full space-y-4">
         <div class="flex flex-wrap justify-between items-center bg-infernal-800 p-4 rounded-xl border border-infernal-700 gap-4">
             <div>
-                <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Étage ${floor} — ${currentLevel === 0 ? 'Sanctuaire' : (currentLevel === 10 ? 'Boss' : 'Nœud ' + currentLevel + ' / 10')}</span>
+                <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Étage ${floor} · ${dungeonMapState.playerCount || 3} joueurs — ${currentLevel === 0 ? 'Sanctuaire' : (currentLevel === 10 ? 'Boss' : 'Nœud ' + currentLevel + ' / 10')}</span>
                 <h4 class="text-white font-black text-base">Carte du parcours</h4>
                 <p class="text-[11px] text-stone-400">Chaque salle choisie détermine les suivantes : suivez les connexions. ${mjUnlocked ? 'Cliquez une salle pulsante pour y déplacer le groupe.' : 'Le MJ déplace le groupe ; cliquez une salle pour l\'inspecter.'}</p>
             </div>

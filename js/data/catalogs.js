@@ -316,6 +316,23 @@ window.CATALOG_MYSTERES = [
     "Mystère Compagnon : La Tente de Jeu Clandestine (Déblocage Kruglo - Le Tricheur)"
 ];
 
+// Renforts selon le nombre de joueurs : le catalogue est calibré pour
+// 3 joueurs (minimum). À 4 joueurs, chaque salle de combat reçoit un
+// renfort ; à 5 joueurs, deux renforts. Valeur visée : environ 30 % du
+// budget de la salle par joueur supplémentaire.
+window.COMBAT_REINFORCEMENTS = {
+    1:  { "Facile": { text: "1 Brown Bear", xp: 200 }, "Moyen": { text: "2 Ghouls", xp: 400 }, "Difficile": { text: "1 Gargoyle", xp: 450 } },
+    2:  { "Facile": { text: "1 Mummy", xp: 700 }, "Moyen": { text: "1 Wereboar", xp: 1100 }, "Difficile": { text: "2 Ogres", xp: 900 } },
+    3:  { "Facile": { text: "2 Ankhegs", xp: 900 }, "Moyen": { text: "3 Gargoyles", xp: 1350 }, "Difficile": { text: "2 Minotaurs", xp: 1400 } },
+    4:  { "Facile": { text: "1 Gorgon", xp: 1800 }, "Moyen": { text: "1 Vampire Spawn", xp: 1800 }, "Difficile": { text: "1 Stone Giant", xp: 2900 } },
+    5:  { "Facile": { text: "1 Troll", xp: 1800 }, "Moyen": { text: "1 Vrock", xp: 2300 }, "Difficile": { text: "1 Chimera", xp: 2300 } },
+    6:  { "Facile": { text: "3 Azers", xp: 2100 }, "Moyen": { text: "1 Mind Flayer", xp: 2900 }, "Difficile": { text: "1 Assassin", xp: 3900 } },
+    7:  { "Facile": { text: "2 Trolls", xp: 3600 }, "Moyen": { text: "1 Mage, 1 Mummy", xp: 3900 }, "Difficile": { text: "1 Barlgura, 1 Vrock", xp: 4100 } },
+    8:  { "Facile": { text: "2 Barbed Devils", xp: 3600 }, "Moyen": { text: "1 Invisible Stalker", xp: 3900 }, "Difficile": { text: "1 Stone Giant, 1 Hill Giant", xp: 4700 } },
+    9:  { "Facile": { text: "1 Hezrou", xp: 3900 }, "Moyen": { text: "1 Remorhaz", xp: 7200 }, "Difficile": { text: "1 Horned Devil", xp: 7200 } },
+    10: { "Facile": { text: "3 Vampire Spawn", xp: 5400 }, "Moyen": { text: "1 Goristro", xp: 10000 }, "Difficile": { text: "1 Horned Devil, 1 Barbed Devil", xp: 9000 } }
+};
+
 window.CATALOG_SPECIALES = [
     "Salle de Sacrifice d'Artefact (Permet de sacrifier un objet pour l'acquisition permanente au Hub)",
     "Salle de Résurrection (Ressuscite exactement 1 personnage gravement blessé avec tous ses PV)",
