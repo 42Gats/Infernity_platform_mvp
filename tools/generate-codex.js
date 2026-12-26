@@ -36,8 +36,8 @@ function passivesPage() {
   let out = BANNER;
   for (const [rarity, label] of GROUPS) {
     const items = data.ALL_PASSIVES.filter(p => p.rarity === rarity);
-    out += `## Passifs ${label}\n\n| Id | Nom | Rareté | Budget | Achat hub | Effet |\n|---|---|---|---|---|---|\n`;
-    for (const p of items) out += `| ${p.id} | **${esc(p.name)}** | ${p.rarity} | ${p.cost} pt${p.cost > 1 ? 's' : ''} | ${p.unlockCost} PI | ${esc(p.effect)} |\n`;
+    out += `## Passifs ${label}\n\n| Id | Nom | Rareté | Famille | Budget | Achat hub | Effet |\n|---|---|---|---|---|---|---|\n`;
+    for (const p of items) out += `| ${p.id} | **${esc(p.name)}** | ${p.rarity} | ${esc(p.family || '')} | ${p.cost} pt${p.cost > 1 ? 's' : ''} | ${p.unlockCost} PI | ${esc(p.effect)} |\n`;
     out += '\n';
   }
   return out;
