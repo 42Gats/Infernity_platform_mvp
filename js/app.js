@@ -10,6 +10,7 @@ const DEFAULT_HUB_STATE = {
     passiveBudget: 3,
     potionsQty: 0,
     potionsQuality: 1,
+    potionsRemaining: null, // null = à recharger depuis potionsQty
     relaneQuests: 0,
     relaneLoot: 0,
     relaneBoss: 0,
@@ -19,6 +20,7 @@ const DEFAULT_HUB_STATE = {
     foundPassives: [],
     purchasedPassives: [],
     discoveredCompanions: [],
+    activeCompanion: null, // UN seul compagnon part à l'aventure par run (id ou null)
     unlockedClassesRaces: [],
     inProgressClassesRaces: [],
     activeRunQuests: [],
@@ -99,11 +101,26 @@ function normalizeRerolls() {
 function useReroll(type) {
     normalizeRerolls();
     if (hubState.rerollsRemaining[type] > 0) {
+        // Kruglo le Tricheur : chance de conserver la relance (wiki Compagnons)
+        if (isCompanionActive('tricks')) {
+            const chance = tricksKeepChance(hubState.companions.tricks || 1);
+            const roll = Math.floor(Math.random() * 100) + 1;
+            if (roll <= chance) {
+                alert(`Kruglo a truqué les dés (${roll} ≤ ${chance} %) : la relance est conservée !`);
+                saveHubState();
+                return { used: true, kept: true, roll, chance };
+            }
+            hubState.rerollsRemaining[type]--;
+            alert(`Kruglo échoue à conserver la relance (${roll} > ${chance} %) : elle est consommée.`);
+            saveHubState();
+            return { used: true, kept: false, roll, chance };
+        }
         hubState.rerollsRemaining[type]--;
         saveHubState();
-    } else {
-        alert("Aucune relance achetée restante pour cette catégorie. Le MJ peut quand même relancer librement (relance offerte ou gagnée autrement).");
+        return { used: true, kept: false };
     }
+    alert("Aucune relance achetée restante pour cette catégorie. Le MJ peut quand même relancer librement (relance offerte ou gagnée autrement).");
+    return { used: false, kept: false };
 }
 function grantReroll(type) {
     normalizeRerolls();
@@ -243,6 +260,7 @@ function confirmEndRun() {
     hubState.rerollsRemaining = { quests: hubState.relaneQuests || 0, loot: hubState.relaneLoot || 0, boss: hubState.relaneBoss || 0 };
     hubState.selectedArtifacts = [];
     hubState.selectedPassives = [];
+    hubState.potionsRemaining = hubState.potionsQty || 0;
     mjRollRunQuestsInternal();
     saveHubState();
 }
@@ -272,6 +290,8 @@ function loadState() {
     normalizeGroupXp();
     normalizeRerolls();
     migrateNamesToIds();
+    normalizeActiveCompanion();
+    cleanLoadout();
     if (!hubState.activeRunQuests || hubState.activeRunQuests.length === 0) {
         mjRollRunQuestsInternal();
     }
@@ -322,6 +342,7 @@ function applyHubStateToDOM() {
     renderUnlockableQuests();
     renderGroupXp();
     renderRerollCounters();
+    renderPotionsPanel();
     renderEndRunPanel();
 }
 
@@ -402,6 +423,7 @@ function mjDecreaseUpgrade(key, current, min) {
     hubState[key] -= 1;
     const rt = Object.keys(REROLL_TYPES).find(t => REROLL_TYPES[t].key === key);
     if (rt) { normalizeRerolls(); hubState.rerollsRemaining[rt] = Math.max(0, hubState.rerollsRemaining[rt] - 1); }
+    cleanLoadout(); // les limites ont pu baisser (emplacements, budget)
     saveHubState();
 }
 
@@ -552,15 +574,29 @@ function renderCompanions() {
         if (!isDiscovered && !mjUnlocked) {
             card.innerHTML = `<div><div class="flex justify-between items-start mb-2"><h3 class="font-bold text-stone-500 text-base">??? (Compagnon Inconnu)</h3></div><p class="text-xs text-stone-600 italic mb-4">Ce compagnon n'a pas encore été découvert au cours d'une run.</p></div><div class="text-[11px] text-stone-600 pt-2 border-t border-infernal-800">Statut : Non rencontré</div>`;
         } else {
-            card.innerHTML = `<div><div class="flex justify-between items-start mb-2"><h3 class="font-bold text-white text-base">${comp.name}</h3><span class="text-xs bg-amber-950 text-amber-300 px-2 py-0.5 rounded border border-amber-700/50">${isDiscovered ? 'Camp Niv. ' + lvl : 'Bloqué (Non découvert)'}</span></div><p class="text-xs text-stone-300 mb-4">${comp.desc}</p></div><div class="pt-3 border-t border-infernal-800 flex justify-between items-center text-xs"><span class="text-stone-400">${isDiscovered ? 'Amélioration camp : <strong class="text-amber-400">' + (nextCost ? nextCost + ' PI' : 'Max') + '</strong>' : 'En attente de découverte'}</span>${mjUnlocked ? `<div class="flex gap-2 items-center"><button onclick="mjToggleCompanion('${comp.id}')" class="px-2 py-1 rounded text-[10px] font-bold ${isDiscovered ? 'bg-amber-900 text-amber-200' : 'bg-emerald-900 text-emerald-200'}">${isDiscovered ? 'Masquer' : 'Découvrir'}</button>${isDiscovered ? `<button onclick="mjUpdateCompanion('${comp.id}', -1)" class="bg-red-950 text-red-200 px-2 py-1 rounded ${lvl <= 1 ? 'opacity-50' : ''}">-</button><button onclick="mjUpdateCompanion('${comp.id}', 1)" class="bg-emerald-950 text-emerald-300 px-2 py-1 rounded ${!nextCost || hubState.coins < nextCost ? 'opacity-50' : ''}">+</button>` : ''}</div>` : '<span class="text-stone-500 italic">Vue Joueur</span>'}</div>`;
+            card.innerHTML = `<div><div class="flex justify-between items-start mb-2"><h3 class="font-bold text-white text-base">${comp.name}</h3><span class="text-xs bg-amber-950 text-amber-300 px-2 py-0.5 rounded border border-amber-700/50">${isDiscovered ? 'Camp Niv. ' + lvl : 'Bloqué (Non découvert)'}</span></div>${isDiscovered && hubState.activeCompanion === comp.id ? '<span class="inline-block text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded border border-emerald-700/50 font-bold mb-2">⭐ Compagnon de la run</span>' : ''}<p class="text-xs text-stone-300 mb-4">${comp.desc}</p>${isDiscovered ? `<div class="mb-3"><button onclick="setActiveCompanion('${comp.id}')" class="px-2.5 py-1 rounded text-[11px] font-bold transition ${hubState.activeCompanion === comp.id ? 'bg-emerald-900 hover:bg-emerald-800 text-emerald-100' : 'bg-infernal-700 hover:bg-infernal-600 text-stone-200'}">${hubState.activeCompanion === comp.id ? '⭐ Part avec l\'équipe (cliquer pour retirer)' : 'Partir avec'}</button></div>` + companionActionHtml(comp.id, lvl) : ''}</div><div class="pt-3 border-t border-infernal-800 flex justify-between items-center text-xs"><span class="text-stone-400">${isDiscovered ? 'Amélioration camp : <strong class="text-amber-400">' + (nextCost ? nextCost + ' PI' : 'Max') + '</strong>' : 'En attente de découverte'}</span>${mjUnlocked ? `<div class="flex gap-2 items-center"><button onclick="mjToggleCompanion('${comp.id}')" class="px-2 py-1 rounded text-[10px] font-bold ${isDiscovered ? 'bg-amber-900 text-amber-200' : 'bg-emerald-900 text-emerald-200'}">${isDiscovered ? 'Masquer' : 'Découvrir'}</button>${isDiscovered ? `<button onclick="mjUpdateCompanion('${comp.id}', -1)" class="bg-red-950 text-red-200 px-2 py-1 rounded ${lvl <= 1 ? 'opacity-50' : ''}">-</button><button onclick="mjUpdateCompanion('${comp.id}', 1)" class="bg-emerald-950 text-emerald-300 px-2 py-1 rounded ${!nextCost || hubState.coins < nextCost ? 'opacity-50' : ''}">+</button>` : ''}</div>` : '<span class="text-stone-500 italic">Vue Joueur</span>'}</div>`;
         }
         container.appendChild(card);
     });
 }
 function mjToggleCompanion(id) {
     const idx = hubState.discoveredCompanions.indexOf(id);
-    if (idx > -1) hubState.discoveredCompanions.splice(idx, 1); else hubState.discoveredCompanions.push(id);
+    if (idx > -1) { hubState.discoveredCompanions.splice(idx, 1); if (hubState.activeCompanion === id) hubState.activeCompanion = null; }
+    else hubState.discoveredCompanions.push(id);
     saveHubState();
+}
+// Un seul compagnon part à l'aventure : ses effets seuls s'appliquent.
+// Le MJ peut changer de compagnon actif à tout moment (garde-fou, pas de blocage).
+function isCompanionActive(id) {
+    return hubState.activeCompanion === id && (hubState.discoveredCompanions || []).includes(id);
+}
+function setActiveCompanion(id) {
+    if (!(hubState.discoveredCompanions || []).includes(id)) return;
+    hubState.activeCompanion = hubState.activeCompanion === id ? null : id;
+    saveHubState();
+}
+function normalizeActiveCompanion() {
+    if (!hubState.activeCompanion || !(hubState.discoveredCompanions || []).includes(hubState.activeCompanion)) hubState.activeCompanion = null;
 }
 function mjUpdateCompanion(id, delta) {
     let lvl = hubState.companions[id] || 1;
@@ -663,8 +699,20 @@ function lockMj() {
 }
 
 // --- EXPORT / IMPORT ---
-function exportSave() { const s = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(hubState, null, 2)); const a = document.createElement('a'); a.href = s; a.download = "infernity_save.json"; document.body.appendChild(a); a.click(); a.remove(); }
-function importSave(e) { const fr = new FileReader(); if (e.target.files[0]) { fr.readAsText(e.target.files[0], "UTF-8"); fr.onload = (ev) => { try { hubState = JSON.parse(ev.target.result); saveHubState(); alert("Sauvegarde importée !"); } catch(err) { alert("Erreur import JSON."); } }; } }
+function exportSave() { const s = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(buildExportData(), null, 2)); const a = document.createElement('a'); a.href = s; a.download = "infernity_save.json"; document.body.appendChild(a); a.click(); a.remove(); }
+function importSave(e) {
+    const fr = new FileReader();
+    if (!e.target.files[0]) return;
+    fr.readAsText(e.target.files[0], "UTF-8");
+    fr.onload = (ev) => {
+        let data;
+        try { data = JSON.parse(ev.target.result); }
+        catch (err) { alert("Import refusé : le fichier n'est pas du JSON valide. L'état actuel est inchangé."); return; }
+        const result = applyImportedSave(data);
+        if (!result.ok) { alert("Import refusé : " + result.error + " L'état actuel est inchangé."); return; }
+        alert("Sauvegarde importée !" + (result.dungeonRestored ? " Le donjon en cours a été restauré." : "") + (result.cleaned.length ? " Loadout nettoyé : " + result.cleaned.join(', ') + "." : ""));
+    };
+}
 
 // --- DONJON : GÉNÉRATION PAR NŒUDS & CARTE (style Slay the Spire) ---
 // Modèle du wiki (Génération des parcours / Types de salles) :
@@ -912,10 +960,11 @@ function generateDungeon() {
     const floor = parseInt(document.getElementById('dungeon-floor').value);
     const playerSelect = document.getElementById('dungeon-players');
     const playerCount = playerSelect ? Math.max(3, parseInt(playerSelect.value) || 3) : 3;
-    if (hubState.runEnded) { hubState.runEnded = false; hubState.runStartFloor = floor; saveHubState(); }
+    if (floor > (hubState.teleporterMax || 1) && !confirm(`Le téléporteur du hub ne va que jusqu'à l'étage ${hubState.teleporterMax || 1}. Générer quand même l'étage ${floor} ? (override MJ)`)) return;
+    if (hubState.runEnded) { hubState.runEnded = false; hubState.runStartFloor = floor; hubState.potionsRemaining = hubState.potionsQty || 0; saveHubState(); }
     dungeonMapState = {
         currentFloor: floor,
-        scoutBonus: (hubState.discoveredCompanions || []).includes('scout') ? (hubState.companions.scout || 1) : (dungeonMapState.scoutBonus || 0),
+        scoutBonus: isCompanionActive('scout') ? (hubState.companions.scout || 1) : 0, // Bawky seulement s'il est le compagnon de la run (le MJ peut ajuster ensuite sur la carte)
         playerCount,
         nodes: generateDungeonFloor(floor, playerCount),
         currentRoomId: 'n0_sanctuaire',
@@ -1593,6 +1642,188 @@ function renderGroupXp() {
     const levelInput = document.getElementById('mj-xp-level');
     if (levelInput) levelInput.placeholder = `Niveau actuel : ${level}`;
 }
+
+
+// Sélection explicite des artefacts à sacrifier chez Morith (état d'UI, non sauvegardé)
+let smithSelection = { rarity: 'Commun', ids: [] };
+function setSmithRarity(rarity) { smithSelection = { rarity, ids: [] }; renderCompanions(); }
+function toggleSmithSacrifice(id, checked) {
+    smithSelection.ids = checked ? [...new Set([...smithSelection.ids, id])] : smithSelection.ids.filter(x => x !== id);
+    const need = smithRecipe(hubState.companions.smith || 1).count;
+    const counter = document.getElementById('smith-counter');
+    if (counter) counter.textContent = `${smithSelection.ids.length}/${need} sélectionnés`;
+    const btn = document.getElementById('smith-forge-btn');
+    if (btn) { btn.disabled = smithSelection.ids.length !== need; btn.classList.toggle('opacity-50', btn.disabled); }
+}
+function companionActionHtml(id, lvl) {
+    const active = isCompanionActive(id);
+    const inactiveNote = active ? '' : '<p class="text-[11px] text-stone-500 italic mb-3">Pas le compagnon de cette run : effet inactif.</p>';
+    if (id === 'healer') return inactiveNote + `<div class="mb-3"><button onclick="companionAction('healer')" ${active ? '' : 'disabled'} class="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 px-2.5 py-1 rounded text-[11px] font-bold transition ${active ? '' : 'opacity-50'}">Pool de soins (${healerPoolDice(hubState.currentLevel || 1, lvl)}d4)</button></div>`;
+    if (id === 'smith') {
+        const r = smithRecipe(lvl);
+        const rarity = smithSelection.rarity;
+        const found = (hubState.foundArtifacts || []).map(fid => (window.ALL_ARTIFACTS || []).find(a => a.id === fid)).filter(a => a && a.rarity === rarity);
+        const list = found.length ? found.map(a => {
+            const equipped = (hubState.selectedArtifacts || []).includes(a.id);
+            return `<label class="flex items-center gap-2 text-[11px] ${equipped ? 'text-stone-500' : 'text-stone-300'}"><input type="checkbox" ${equipped || !active ? 'disabled' : ''} ${smithSelection.ids.includes(a.id) ? 'checked' : ''} onchange="toggleSmithSacrifice('${a.id}', this.checked)"> ${a.name}${equipped ? ' <span class="italic">(équipé au loadout, non sacrifiable)</span>' : ''}</label>`;
+        }).join('') : `<p class="text-[11px] text-stone-500 italic">Aucun artefact ${rarity} trouvé.</p>`;
+        return inactiveNote + `<div class="mb-3">
+            <div class="flex items-center gap-2 mb-2"><select id="smith-rarity" onchange="setSmithRarity(this.value)" class="bg-infernal-800 border border-infernal-600 rounded px-2 py-1 text-[11px] text-white">${RARITY_ORDER.slice(0, 4).map(x => `<option ${x === rarity ? 'selected' : ''}>${x}</option>`).join('')}</select>
+            <span id="smith-counter" class="text-[11px] text-amber-300 font-bold">${smithSelection.ids.length}/${r.count} sélectionnés</span></div>
+            <div class="flex flex-col gap-1 mb-2 max-h-40 overflow-y-auto">${list}</div>
+            <button id="smith-forge-btn" onclick="companionAction('smith')" ${active && smithSelection.ids.length === r.count ? '' : 'disabled'} class="bg-amber-900 hover:bg-amber-800 text-amber-100 px-2.5 py-1 rounded text-[11px] font-bold transition ${active && smithSelection.ids.length === r.count ? '' : 'opacity-50'}">Forger (${r.count} artefacts choisis${r.doubleChance ? ', ' + r.doubleChance + ' % de double montée' : ''})</button>
+            <p class="text-[10px] text-stone-500 mt-1">Les artefacts sacrifiés restent « trouvés » dans le Codex ; les joueurs ne les ont simplement plus sur eux.</p>
+        </div>`;
+    }
+    if (id === 'tricks') return inactiveNote + `<p class="text-[11px] text-stone-400 mb-3">Conservation des relances : <strong class="text-amber-300">${tricksKeepChance(lvl)} %</strong>, tirée automatiquement quand une relance est marquée utilisée${active ? '' : ' (seulement si Kruglo est le compagnon de la run)'}.</p>`;
+    if (id === 'scout') return inactiveNote + `<p class="text-[11px] text-stone-400 mb-3">Vision +${lvl} nœud(s), appliquée à la génération du donjon${active ? '' : ' seulement si Bawky est le compagnon de la run'}.</p>`;
+    return '';
+}
+
+// ================= POINT 10 : SAUVEGARDE ROBUSTE, LOADOUT, COMPAGNONS, POTIONS =================
+
+// --- Export / import ---
+function buildExportData() {
+    return { ...JSON.parse(JSON.stringify(hubState)), saveVersion: 2, dungeon: JSON.parse(JSON.stringify(dungeonMapState)) };
+}
+function validateSaveData(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: "la sauvegarde n'est pas un objet JSON." };
+    const numeric = ['coins','startLevel','xpBonus','currentLevel','currentXp','artifactSlots','passiveBudget','potionsQty','potionsQuality','relaneQuests','relaneLoot','relaneBoss','teleporterMax','runStartFloor'];
+    const arrays = ['foundArtifacts','unlockedArtifacts','foundPassives','purchasedPassives','discoveredCompanions','unlockedClassesRaces','inProgressClassesRaces','activeRunQuests','selectedArtifacts','selectedPassives','runHistory','completedRunQuests'];
+    let known = 0;
+    for (const k of numeric) if (k in data) { known++; if (typeof data[k] !== 'number' || isNaN(data[k])) return { ok: false, error: `le champ « ${k} » doit être un nombre.` }; }
+    for (const k of arrays) if (k in data) { known++; if (!Array.isArray(data[k])) return { ok: false, error: `le champ « ${k} » doit être une liste.` }; }
+    if ('companions' in data) { known++; if (!data.companions || typeof data.companions !== 'object' || Array.isArray(data.companions)) return { ok: false, error: "le champ « companions » doit être un objet." }; }
+    if ('activeCompanion' in data) { known++; if (data.activeCompanion !== null && !['scout','healer','smith','tricks'].includes(data.activeCompanion)) return { ok: false, error: "le champ « activeCompanion » doit être un compagnon connu ou null." }; }
+    if ('dungeon' in data && data.dungeon !== null) {
+        if (typeof data.dungeon !== 'object' || !Array.isArray(data.dungeon.nodes)) return { ok: false, error: "le donjon inclus est invalide (nodes manquant)." };
+    }
+    if (!known) return { ok: false, error: "aucun champ de sauvegarde Infernity reconnu." };
+    return { ok: true };
+}
+function applyImportedSave(data) {
+    const v = validateSaveData(data);
+    if (!v.ok) return v; // état actuel inchangé
+    const { dungeon, saveVersion, ...state } = data;
+    hubState = { ...JSON.parse(JSON.stringify(DEFAULT_HUB_STATE)), ...state };
+    hubState.companions = { ...DEFAULT_HUB_STATE.companions, ...(state.companions || {}) };
+    normalizeGroupXp(); normalizeRerolls(); migrateNamesToIds(); normalizeActiveCompanion();
+    const cleaned = cleanLoadout();
+    let dungeonRestored = false;
+    if (dungeon && Array.isArray(dungeon.nodes) && dungeon.nodes.length) {
+        dungeonMapState = dungeon;
+        saveDungeonState();
+        try { renderPlayerDungeonMap(); } catch (e) { console.warn('Donjon restauré mais non affichable :', e); }
+        dungeonRestored = true;
+    }
+    saveHubState();
+    return { ok: true, cleaned, dungeonRestored };
+}
+
+// --- Nettoyage du loadout ---
+// Retire ids inconnus/non débloqués, puis l'excédent en commençant par la
+// fin de liste (les derniers choisis partent en premier).
+function cleanLoadout() {
+    const removed = [];
+    const arts = window.ALL_ARTIFACTS || [], pass = window.ALL_PASSIVES || [];
+    const nameOf = (cat, id) => (cat.find(i => i.id === id) || {}).name || id;
+    hubState.selectedArtifacts = (hubState.selectedArtifacts || []).filter(id => {
+        const ok = arts.some(a => a.id === id) && (hubState.unlockedArtifacts || []).includes(id);
+        if (!ok) removed.push(nameOf(arts, id));
+        return ok;
+    });
+    while (hubState.selectedArtifacts.length > (hubState.artifactSlots || 0)) {
+        removed.push(nameOf(arts, hubState.selectedArtifacts.pop()));
+    }
+    hubState.selectedPassives = (hubState.selectedPassives || []).filter(id => {
+        const ok = pass.some(p => p.id === id) && (hubState.purchasedPassives || []).includes(id);
+        if (!ok) removed.push(nameOf(pass, id));
+        return ok;
+    });
+    const costOf = id => (pass.find(p => p.id === id) || {}).cost || 0;
+    while (hubState.selectedPassives.reduce((sum, id) => sum + costOf(id), 0) > (hubState.passiveBudget || 0) && hubState.selectedPassives.length) {
+        removed.push(nameOf(pass, hubState.selectedPassives.pop()));
+    }
+    if (removed.length) console.warn('Loadout nettoyé, retiré(s) :', removed.join(', '));
+    return removed;
+}
+
+// --- Compagnons : valeurs du wiki (fiche Compagnons) ---
+function healerPoolDice(teamLevel, campLevel) { // D = 1 + floor((N-1)/5) + (C-1), dés de d4
+    return 1 + Math.floor((Math.max(1, teamLevel) - 1) / 5) + (Math.max(1, campLevel) - 1);
+}
+function rollHealerPool() {
+    const dice = healerPoolDice(hubState.currentLevel || 1, hubState.companions.healer || 1);
+    const rolls = Array.from({ length: dice }, () => Math.floor(Math.random() * 4) + 1);
+    return { dice, rolls, total: rolls.reduce((a, b) => a + b, 0) };
+}
+function smithRecipe(campLevel) { // 3 artefacts, 2 dès le camp 3 ; +2 raretés : 30 % camp 4, 45 % camp 5
+    return { count: campLevel >= 3 ? 2 : 3, doubleChance: campLevel >= 5 ? 45 : (campLevel >= 4 ? 30 : 0) };
+}
+function tricksKeepChance(campLevel) { return [10, 15, 20, 25, 30][Math.min(5, Math.max(1, campLevel)) - 1]; }
+const RARITY_ORDER = ['Commun', 'Peu commun', 'Rare', 'Épique', 'Légendaire'];
+function forgeWithSmith(rarity, selectedIds) {
+    if (!isCompanionActive('smith')) return { ok: false, error: "Morith n'est pas le compagnon de cette run : forge inactive." };
+    const recipe = smithRecipe(hubState.companions.smith || 1);
+    const idx = RARITY_ORDER.indexOf(rarity);
+    if (idx < 0 || idx >= RARITY_ORDER.length - 1) return { ok: false, error: "Rareté invalide ou déjà légendaire : Morith ne peut pas aller plus haut." };
+    const sacrificed = [...new Set(selectedIds || [])];
+    if (sacrificed.length !== recipe.count) return { ok: false, error: `Choisissez exactement ${recipe.count} artefacts ${rarity} à sacrifier (${sacrificed.length} sélectionné(s)).` };
+    for (const id of sacrificed) {
+        const a = (window.ALL_ARTIFACTS || []).find(x => x.id === id);
+        if (!a || a.rarity !== rarity || !(hubState.foundArtifacts || []).includes(id)) return { ok: false, error: `Artefact invalide pour cette forge : ${(a && a.name) || id} (doit être ${rarity} et trouvé).` };
+        if ((hubState.selectedArtifacts || []).includes(id)) return { ok: false, error: `${a.name} est équipé au loadout : déséquipez-le avant de le sacrifier.` };
+    }
+    const names = sacrificed.map(id => window.ALL_ARTIFACTS.find(a => a.id === id).name);
+    if (!confirm(`Morith va sacrifier : ${names.join(', ')}. Ils resteront « trouvés » dans le Codex, mais les joueurs ne les auront plus sur eux. Continuer ?`)) return { ok: false, error: 'Annulé.' };
+    let targetIdx = idx + 1, doubled = false;
+    if (recipe.doubleChance && Math.floor(Math.random() * 100) + 1 <= recipe.doubleChance) { targetIdx = Math.min(RARITY_ORDER.length - 1, idx + 2); doubled = true; }
+    const pool = (window.ALL_ARTIFACTS || []).filter(a => a.rarity === RARITY_ORDER[targetIdx]);
+    const won = pool[Math.floor(Math.random() * pool.length)];
+    // Le sacrifice ne retire PAS les artefacts des trouvés/Codex (géré hors plateforme sur Roll20)
+    if (!hubState.foundArtifacts.includes(won.id)) hubState.foundArtifacts.push(won.id);
+    smithSelection = { rarity, ids: [] };
+    saveHubState();
+    return { ok: true, sacrificed: names, sacrificedIds: sacrificed, won, doubled };
+}
+function companionAction(id) {
+    const out = document.getElementById('companion-result');
+    const show = html => { if (out) out.innerHTML = html; };
+    if (!isCompanionActive(id)) { show('<span class="text-red-300">Ce compagnon n\'est pas celui de cette run : effet inactif.</span>'); return; }
+    if (id === 'healer') {
+        const r = rollHealerPool();
+        show(`<strong class="text-emerald-300">Pool de soins de Néli :</strong> ${r.dice}d4 = [${r.rolls.join(', ')}] → <strong>${r.total} PV</strong> à répartir dans l'équipe (ne relève pas les gravement blessés).`);
+    } else if (id === 'smith') {
+        const sel = document.getElementById('smith-rarity');
+        const r = forgeWithSmith(sel ? sel.value : smithSelection.rarity, smithSelection.ids);
+        show(r.ok ? `<strong class="text-amber-300">Morith a forgé :</strong> ${r.won.name} (${r.won.rarity}${r.doubled ? ', double montée de rareté !' : ''}) contre ${r.sacrificed.join(', ')}.` : `<span class="text-red-300">${r.error}</span>`);
+    }
+}
+
+// --- Potions emportées ---
+function potionsRemaining() {
+    if (hubState.potionsRemaining === null || hubState.potionsRemaining === undefined) hubState.potionsRemaining = hubState.potionsQty || 0;
+    return hubState.potionsRemaining;
+}
+function usePotion() {
+    if (potionsRemaining() > 0) hubState.potionsRemaining--;
+    else alert("Plus de potion emportée. Le MJ peut quand même en accorder une (override).");
+    saveHubState();
+}
+function grantPotion() { potionsRemaining(); hubState.potionsRemaining++; saveHubState(); }
+function renderPotionsPanel() {
+    const el = document.getElementById('potions-panel');
+    if (!el) return;
+    const labels = { 1: 'Normales', 2: 'Supérieures', 3: 'Suprêmes' };
+    el.innerHTML = `<div class="flex flex-wrap items-center gap-3 text-xs">
+        <span class="text-amber-400 font-bold"><i class="fa-solid fa-flask mr-1"></i>Potions emportées :</span>
+        <span class="text-stone-300"><strong class="text-emerald-300">${potionsRemaining()}</strong> / ${hubState.potionsQty || 0} · qualité ${labels[hubState.potionsQuality] || hubState.potionsQuality}</span>
+        <button onclick="usePotion()" class="bg-red-900 hover:bg-red-800 text-red-100 px-2 py-0.5 rounded font-bold transition">Utilisée</button>
+        <button onclick="grantPotion()" class="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 px-2 py-0.5 rounded font-bold transition">+ offerte</button>
+        <span class="text-stone-500">Rechargées en fin de run / à la génération d'une nouvelle run.</span>
+    </div>`;
+}
+
 
 // --- INITIALISATION ---
 // Les scripts sont chargés en fin de page, après les données : le DOM est
