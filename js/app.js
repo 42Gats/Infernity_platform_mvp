@@ -768,7 +768,16 @@ function drawDungeonRoomContent(type, floor, playerCount, usedCombats) {
         const renfortText = extra > 1 ? `${extra} \u00d7 (${renfort.text})` : renfort.text;
         return { category: 'Combat', modifiers: rollRoomModifiers(d), desc: `Combat ${d} (${playerCount} joueurs) : ${baseText}, renfort : ${renfortText} (${totalXp} XP)` };
     }
-    if (type === 'Défi') return { category: 'Défi', desc: pick(window.CATALOG_DEFIS) };
+    if (type === 'Défi') {
+        // Tirage filtré par la fourchette d'étages du défi, sans remise
+        // dans l'étage généré (comme les combats).
+        const eligible = window.CATALOG_DEFIS.filter(d => floor >= d.min && floor <= d.max);
+        let available = usedCombats ? eligible.filter(d => !usedCombats.defis.has(d.text)) : eligible;
+        if (!available.length) { if (usedCombats) usedCombats.defis.clear(); available = eligible; }
+        const defi = pick(available);
+        if (usedCombats) usedCombats.defis.add(defi.text);
+        return { category: 'Défi', desc: defi.text };
+    }
     if (type === 'Mystère') return { category: 'Mystère', desc: pick(window.CATALOG_MYSTERES) };
     if (type === "Sacrifice d'artefact") return { category: 'Spécial', desc: window.CATALOG_SPECIALES[0] };
     if (type === 'Résurrection') return { category: 'Spécial', desc: window.CATALOG_SPECIALES[1] };
@@ -834,7 +843,7 @@ function generateDungeonFloor(floor, playerCount) {
     nodes.push({ level: 0, rooms: [sanctuary] });
 
     let prevRooms = null;
-    const usedCombats = { 'Facile': new Set(), 'Moyen': new Set(), 'Difficile': new Set() };
+    const usedCombats = { 'Facile': new Set(), 'Moyen': new Set(), 'Difficile': new Set(), defis: new Set() };
     for (let level = 1; level <= 9; level++) {
         const count = rollDungeonRoomCount(prevRooms ? prevRooms.length : 0);
         const rooms = [];
