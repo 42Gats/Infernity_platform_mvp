@@ -745,11 +745,17 @@ function modifierDisplay(modifier, floor) {
     return { name: def.name + (modifier.element ? ' (' + modifier.element + ')' : ''), desc, icon: def.icon };
 }
 
-function drawDungeonRoomContent(type, floor, playerCount) {
+function drawDungeonRoomContent(type, floor, playerCount, usedCombats) {
     const pick = arr => arr[Math.floor(Math.random() * arr.length)];
     if (type.startsWith('Combat')) {
         const d = type.includes('Facile') ? 'Facile' : (type.includes('Moyen') ? 'Moyen' : 'Difficile');
-        const base = pick(window.CATALOG_COMBATS_BY_FLOOR[floor][d]);
+        // Tirage sans remise dans l'étage : on épuise les compositions de la
+        // case avant d'en réutiliser une, pour éviter les doublons sur la carte.
+        const pool = window.CATALOG_COMBATS_BY_FLOOR[floor][d];
+        let available = usedCombats ? pool.filter(c => !usedCombats[d].has(c)) : pool;
+        if (!available.length) { usedCombats[d].clear(); available = pool; }
+        const base = pick(available);
+        if (usedCombats) usedCombats[d].add(base);
         // Renforts selon le nombre de joueurs (catalogue calibré pour 3,
         // minimum) : +1 renfort par joueur supplémentaire, intégré à la
         // composition générée pour ne rien avoir à adapter à la table.
@@ -828,6 +834,7 @@ function generateDungeonFloor(floor, playerCount) {
     nodes.push({ level: 0, rooms: [sanctuary] });
 
     let prevRooms = null;
+    const usedCombats = { 'Facile': new Set(), 'Moyen': new Set(), 'Difficile': new Set() };
     for (let level = 1; level <= 9; level++) {
         const count = rollDungeonRoomCount(prevRooms ? prevRooms.length : 0);
         const rooms = [];
@@ -835,7 +842,7 @@ function generateDungeonFloor(floor, playerCount) {
             const type = pickDungeonRoomType();
             rooms.push({
                 id: `n${level}_r${i}`, type, edges: [],
-                ...drawDungeonRoomContent(type, floor, playerCount),
+                ...drawDungeonRoomContent(type, floor, playerCount, usedCombats),
                 ...dungeonRoomPosition(level, i, count)
             });
         }
