@@ -137,7 +137,7 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "2 Mind Flayers (5800 XP - Étage 5)",
             "1 Frost Giant, 3 Winter Wolves (6000 XP - Étage 5)",
             "3 Trolls (5400 XP - Étage 5)",
-            "1 Orc War Chief, 1 Troll, 5 Orogs, 2 Orcs (5350 XP - Étage 5)",
+            "1 Orc War Chief, 2 Trolls, 3 Bugbears, 2 Orcs (5500 XP - Étage 5)",
             "1 Spirit Naga, 1 Bone Naga, 1 Wight (5700 XP - Étage 5)",
             "2 Medusas, 1 Gorgon (6400 XP - Étage 5)",
             "1 Hydra, 1 Young Black Dragon (6200 XP - Étage 5)"
