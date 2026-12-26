@@ -1342,8 +1342,14 @@ function rollBossPassives() {
 
     const rarity = pickRarity(PASSIVE_PROBS[1], PASSIVE_PROBS[10], floor);
     const pool = window.ALL_PASSIVES.filter(p => p.rarity === rarity);
+    // Tirage 1-parmi-3 aux familles variées : jamais deux passifs de la même famille
     const picks = []; const copy = [...pool];
-    for (let i = 0; i < 3 && copy.length; i++) { const idx = Math.floor(Math.random()*copy.length); picks.push(copy[idx]); copy.splice(idx,1); }
+    while (picks.length < 3 && copy.length) {
+        const idx = Math.floor(Math.random()*copy.length);
+        const cand = copy[idx]; copy.splice(idx,1);
+        if (!picks.some(p => p.family && p.family === cand.family)) picks.push(cand);
+    }
+    while (picks.length < 3 && pool.length > picks.length) { const c = pool[Math.floor(Math.random()*pool.length)]; if (!picks.includes(c)) picks.push(c); }
     // NE PAS ajouter à foundPassives ici — seulement celui choisi le sera
 
     box.innerHTML = `<div class="text-center py-8"><div class="inline-block animate-spin text-amber-400 text-3xl mb-3"><i class="fa-solid fa-chest"></i>📦</div><div class="text-xs text-amber-400 font-bold uppercase tracking-wider">Ouverture Coffre Boss (Étage ${floor})</div><p class="text-xs text-stone-400 mt-1">Tirage de 3 passifs <strong class="text-white">${rarity}</strong>...</p></div>`;
@@ -1351,7 +1357,7 @@ function rollBossPassives() {
         let h = `<div class="w-full"><div class="text-center mb-4"><span class="text-xs font-bold text-amber-400 uppercase tracking-wider">🏆 Coffre Ouvert ! (Rareté : <span class="text-white">${rarity}</span>)</span><p class="text-xs text-stone-300 mt-1">Choisissez l'un des 3 passifs :</p></div><div class="grid grid-cols-1 md:grid-cols-3 gap-4">`;
         picks.forEach(p => {
 
-            h += `<div class="bg-infernal-900 border ${borderStyle(p.rarity)} rounded-xl p-4 flex flex-col justify-between shadow-xl hover:scale-105 transition"><div><div class="flex justify-between items-start mb-2"><span class="font-bold text-white text-sm">${p.name}</span><span class="text-[10px] px-2 py-0.5 rounded border ${badgeStyle(p.rarity)}">${p.rarity}</span></div><p class="text-xs text-stone-300 mb-4">${p.effect}</p></div><div class="pt-3 border-t border-infernal-800 flex justify-between items-center text-xs"><span class="text-stone-400">Budget : ${p.cost} pt(s)</span><button onclick="chooseBossPassive('${p.id}')" class="bg-amber-700 hover:bg-amber-600 text-white px-3 py-1 rounded text-xs font-bold transition">Prendre</button></div></div>`;
+            h += `<div class="bg-infernal-900 border ${borderStyle(p.rarity)} rounded-xl p-4 flex flex-col justify-between shadow-xl hover:scale-105 transition"><div><div class="flex justify-between items-start mb-2"><span class="font-bold text-white text-sm">${p.name}</span><span class="text-[10px] px-2 py-0.5 rounded border ${badgeStyle(p.rarity)}">${p.rarity}</span></div><p class="text-xs text-stone-300 mb-4">${p.family ? `<span class="text-amber-300 font-semibold">${p.family}</span> — ` : ''}${p.effect}</p></div><div class="pt-3 border-t border-infernal-800 flex justify-between items-center text-xs"><span class="text-stone-400">Budget : ${p.cost} pt(s)</span><button onclick="chooseBossPassive('${p.id}')" class="bg-amber-700 hover:bg-amber-600 text-white px-3 py-1 rounded text-xs font-bold transition">Prendre</button></div></div>`;
         });
         h += `</div><div class="text-center mt-6"><button onclick="rollBossPassives()" class="bg-infernal-700 hover:bg-infernal-600 text-stone-300 px-4 py-2 rounded-lg text-xs font-bold transition">Relancer coffre</button></div></div>`;
         box.innerHTML = h;
