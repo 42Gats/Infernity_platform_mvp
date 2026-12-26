@@ -9,21 +9,30 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "6 Orcs (600 XP)",
             "3 Animated Armors (600 XP)",
             "2 Black Bears, 2 Brown Bears (600 XP)",
-            "1 Goblin Boss, 4 Goblins, 1 Bugbear (600 XP)"
+            "1 Goblin Boss, 4 Goblins, 1 Bugbear (600 XP)",
+            "2 Specters, 1 Ghoul (600 XP)",
+            "1 Ettercap, 4 Giant Wolf Spiders (650 XP)",
+            "3 Imps (600 XP)"
         ],
         "Moyen": [
             "3 Brown Bears, 1 Polar Bear (1050 XP)",
             "1 Manticore, 1 Ankheg (1150 XP)",
             "4 Ghouls, 1 Ghast (1250 XP)",
             "1 Minotaur, 2 Harpies (1100 XP)",
-            "1 Hobgoblin Captain, 3 Hobgoblins (1000 XP)"
+            "1 Hobgoblin Captain, 3 Hobgoblins, 1 Bugbear (1200 XP)",
+            "1 Green Hag, 2 Scarecrows (1100 XP)",
+            "1 Wight, 2 Ghouls (1100 XP)",
+            "1 Hell Hound, 1 Cult Fanatic, 2 Cultists (1200 XP)"
         ],
         "Difficile": [
             "2 Displacer Beasts (1400 XP)",
             "1 Werewolf, 1 Owlbear (1400 XP)",
             "1 Banshee, 1 Specter (1300 XP)",
             "3 Gargoyles (1350 XP)",
-            "2 Phase Spiders (1400 XP)"
+            "2 Phase Spiders (1400 XP)",
+            "1 Wereboar, 1 Dire Wolf (1300 XP)",
+            "2 Hell Hounds (1400 XP)",
+            "1 Succubus, 1 Imp (1300 XP)"
         ],
     },
     2: {
@@ -32,21 +41,30 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "2 Black Puddings (2200 XP - Étage 2)",
             "3 Mummies (2100 XP - Étage 2)",
             "5 Ogres (2250 XP - Étage 2)",
-            "1 Troll, 1 Ogre (2250 XP - Étage 2)"
+            "1 Troll, 1 Ogre (2250 XP - Étage 2)",
+            "3 Manticores (2100 XP - Étage 2)",
+            "1 Wraith, 2 Specters (2200 XP - Étage 2)",
+            "1 Salamander, 4 Magmins (2200 XP - Étage 2)"
         ],
         "Moyen": [
             "3 Wereboars (3300 XP - Étage 2)",
             "1 Chimera, 1 Lamia (3400 XP - Étage 2)",
             "1 Wyvern, 2 Griffons (3200 XP - Étage 2)",
             "4 Gargoyles, 2 Phase Spiders (3200 XP - Étage 2)",
-            "1 Troll, 3 Ogres (3150 XP - Étage 2)"
+            "1 Troll, 3 Ogres (3150 XP - Étage 2)",
+            "1 Bone Naga, 1 Wraith, 1 Specter (3100 XP - Étage 2)",
+            "1 Medusa, 2 Gargoyles (3200 XP - Étage 2)",
+            "1 Troll, 1 Ettin, 1 Manticore (3600 XP - Étage 2)"
         ],
         "Difficile": [
             "1 Frost Giant, 2 Ice Mephits (4100 XP - Étage 2)",
             "1 Spirit Naga, 2 Specters (4300 XP - Étage 2)",
             "1 T. Rex, 2 Pteranodons (4000 XP - Étage 2)",
             "2 Trolls, 1 Ogre (4050 XP - Étage 2)",
-            "1 Chimera, 1 Troll (4100 XP - Étage 2)"
+            "1 Chimera, 1 Troll (4100 XP - Étage 2)",
+            "1 Young White Dragon, 1 Manticore, 1 Ankheg (3450 XP - Étage 2)",
+            "1 Medusa, 1 Gorgon (4100 XP - Étage 2)",
+            "1 Hydra, 1 Imp (4100 XP - Étage 2)"
         ],
     },
     3: {
@@ -54,22 +72,31 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "1 Bulette, 3 Ankhegs (3150 XP - Étage 3)",
             "1 Hill Giant, 2 Ogres (2700 XP - Étage 3)",
             "1 Young Remorhaz, 2 Winter Wolves (3200 XP - Étage 3)",
-            "1 Oni (2900 XP - Étage 3)",
-            "3 Ettercaps, 6 Giant Spiders (2550 XP - Étage 3)"
+            "1 Oni, 4 Goblins (3100 XP - Étage 3)",
+            "3 Ettercaps, 6 Giant Spiders (2550 XP - Étage 3)",
+            "1 Young Black Dragon, 1 Ettercap (2750 XP - Étage 3)",
+            "1 Wraith, 1 Banshee (2900 XP - Étage 3)",
+            "1 Salamander, 1 Hell Hound, 2 Magmins (2700 XP - Étage 3)"
         ],
         "Moyen": [
             "1 Chimera, 2 Minotaurs (3700 XP - Étage 3)",
             "1 Medusa, 4 Gargoyles (4100 XP - Étage 3)",
             "2 Ettins, 4 Ogres (4000 XP - Étage 3)",
             "6 Wights (4200 XP - Étage 3)",
-            "1 Young Green Dragon, 1 Manticore (4600 XP - Étage 3)"
+            "1 Young Green Dragon, 1 Manticore (4600 XP - Étage 3)",
+            "1 Medusa, 2 Basilisks (3700 XP - Étage 3)",
+            "1 Young Green Dragon, 1 Imp (4100 XP - Étage 3)",
+            "2 Bone Nagas, 1 Wraith (4000 XP - Étage 3)"
         ],
         "Difficile": [
             "1 Young Green Dragon, 1 Ettin (5000 XP - Étage 3)",
-            "1 Fire Giant (5000 XP - Étage 3)",
-            "1 Bone Devil (5000 XP - Étage 3)",
+            "1 Fire Giant, 4 Magmins (5400 XP - Étage 3)",
+            "1 Bone Devil, 4 Lemures (5100 XP - Étage 3)",
             "1 Young Black Dragon, 3 Lizardfolk Shamans, 4 Lizardfolk (4650 XP - Étage 3)",
-            "1 Medusa, 1 Gorgon, 1 Basilisk (4800 XP - Étage 3)"
+            "1 Medusa, 1 Gorgon, 1 Basilisk (4800 XP - Étage 3)",
+            "1 Young Blue Dragon, 1 Imp (5200 XP - Étage 3)",
+            "2 Young Black Dragons, 1 Ettercap (5050 XP - Étage 3)",
+            "1 Spirit Naga, 1 Bone Naga (5000 XP - Étage 3)"
         ],
     },
     4: {
@@ -77,45 +104,63 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "1 Hydra, 3 Lizardfolk Shamans (5250 XP - Étage 4)",
             "1 Stone Giant, 4 Ogres (4700 XP - Étage 4)",
             "1 Assassin, 2 Veterans, 3 Thugs (5600 XP - Étage 4)",
-            "1 Aboleth (5900 XP - Étage 4)",
-            "3 Gorgons (5400 XP - Étage 4)"
+            "1 Young Black Dragon, 2 Chuuls (5100 XP - Étage 4)",
+            "3 Gorgons (5400 XP - Étage 4)",
+            "1 Xorn, 2 Earth Elementals (5400 XP - Étage 4)",
+            "2 Medusas, 1 Basilisk (5300 XP - Étage 4)",
+            "2 Wraiths, 1 Banshee (4700 XP - Étage 4)"
         ],
         "Moyen": [
             "1 Cloud Giant, 3 Griffons (6350 XP - Étage 4)",
             "1 Spirit Naga, 4 Cult Fanatics (5700 XP - Étage 4)",
             "3 Vampire Spawn, 1 Wight (6100 XP - Étage 4)",
             "1 Abominable Yeti, 2 Polar Bears (5900 XP - Étage 4)",
-            "1 Roper, 3 Umber Hulks (7200 XP - Étage 4)"
+            "1 Roper, 3 Umber Hulks (7200 XP - Étage 4)",
+            "1 Young Red Dragon, 1 Hell Hound (6600 XP - Étage 4)",
+            "1 Aboleth, 1 Chuul (7000 XP - Étage 4)",
+            "1 Stone Golem, 2 Animated Armors (6300 XP - Étage 4)"
         ],
         "Difficile": [
-            "1 Horned Devil (7200 XP - Étage 4)",
+            "1 Horned Devil, 4 Imps (7300 XP - Étage 4)",
             "1 Cloud Giant, 1 Stone Giant (7900 XP - Étage 4)",
             "1 Young Blue Dragon, 1 Chimera (7300 XP - Étage 4)",
             "2 Hydras (7800 XP - Étage 4)",
-            "1 Aboleth, 4 Merrows (7700 XP - Étage 4)"
+            "1 Aboleth, 4 Merrows (7700 XP - Étage 4)",
+            "1 Yochlol, 1 Cambion, 1 Succubus, 1 Incubus (6900 XP - Étage 4)",
+            "1 Young Blue Dragon, 1 Young Black Dragon (7300 XP - Étage 4)",
+            "2 Spirit Nagas (7800 XP - Étage 4)"
         ],
     },
     5: {
         "Facile": [
-            "1 Young Red Dragon (5900 XP - Étage 5)",
+            "1 Young Red Dragon, 4 Kobolds (6000 XP - Étage 5)",
             "2 Mind Flayers (5800 XP - Étage 5)",
             "1 Frost Giant, 3 Winter Wolves (6000 XP - Étage 5)",
             "3 Trolls (5400 XP - Étage 5)",
-            "1 Orc War Chief, 8 Orogs, 6 Orcs (5300 XP - Étage 5)"
+            "1 Orc War Chief, 2 Trolls, 3 Bugbears, 2 Orcs (5500 XP - Étage 5)",
+            "1 Spirit Naga, 1 Bone Naga, 1 Wight (5700 XP - Étage 5)",
+            "2 Medusas, 1 Gorgon (6400 XP - Étage 5)",
+            "1 Hydra, 1 Young Black Dragon (6200 XP - Étage 5)"
         ],
         "Moyen": [
-            "1 Behir (7200 XP - Étage 5)",
+            "1 Behir, 2 Ankhegs (8100 XP - Étage 5)",
             "2 Githyanki Knights (7800 XP - Étage 5)",
             "1 Stone Golem, 4 Animated Armors (6700 XP - Étage 5)",
             "3 Vrocks (6900 XP - Étage 5)",
-            "4 Wraiths (7200 XP - Étage 5)"
+            "4 Wraiths (7200 XP - Étage 5)",
+            "1 Young Gold Dragon, 1 Young Brass Dragon (8200 XP - Étage 5)",
+            "1 Ultroloth, 1 Imp (8600 XP - Étage 5)",
+            "1 Aboleth, 1 Chuul, 1 Merrow (7450 XP - Étage 5)"
         ],
         "Difficile": [
             "1 Behir, 1 Chimera (9500 XP - Étage 5)",
             "1 Aboleth, 1 Mind Flayer (8800 XP - Étage 5)",
             "1 Fire Giant, 6 Hell Hounds (9200 XP - Étage 5)",
             "4 Vrocks (9200 XP - Étage 5)",
-            "1 Deva, 2 Gladiators (9500 XP - Étage 5)"
+            "1 Deva, 2 Gladiators (9500 XP - Étage 5)",
+            "1 Adult White Dragon (10000 XP - Étage 5)",
+            "1 Behir, 1 Gladiator (9000 XP - Étage 5)",
+            "1 Aboleth, 1 Mind Flayer, 1 Intellect Devourer (9250 XP - Étage 5)"
         ],
     },
     6: {
@@ -124,67 +169,94 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "1 Remorhaz, 2 Winter Wolves (8600 XP - Étage 6)",
             "1 Roc, 3 Giant Eagles (7800 XP - Étage 6)",
             "1 Gynosphinx, 2 Mummies (8600 XP - Étage 6)",
-            "1 Fire Giant, 2 Salamanders (8600 XP - Étage 6)"
+            "1 Fire Giant, 2 Salamanders (8600 XP - Étage 6)",
+            "1 Young Red Dragon, 1 Salamander, 1 Hell Hound (8400 XP - Étage 6)",
+            "1 Horned Devil, 1 Barbed Devil (9000 XP - Étage 6)",
+            "1 Roc, 1 Giant Eagle, 1 Manticore (8600 XP - Étage 6)"
         ],
         "Moyen": [
             "4 Mind Flayers (11600 XP - Étage 6)",
             "1 Vampire, 2 Vampire Spawn (13600 XP - Étage 6)",
             "1 Storm Giant, 5 Griffons (12250 XP - Étage 6)",
             "5 Cyclopes (11500 XP - Étage 6)",
-            "1 Frost Giant, 1 Abominable Yeti, 2 Winter Wolves (10300 XP - Étage 6)"
+            "1 Frost Giant, 1 Abominable Yeti, 3 Winter Wolves (11000 XP - Étage 6)",
+            "1 Erinyes, 1 Chain Devil (12300 XP - Étage 6)",
+            "1 Beholder, 2 Spectators (11400 XP - Étage 6)",
+            "1 Death Tyrant, 1 Spectator (12200 XP - Étage 6)"
         ],
         "Difficile": [
             "1 Beholder, 5 Spectators (13500 XP - Étage 6)",
             "1 Vampire, 3 Wraiths, 1 Wight (16100 XP - Étage 6)",
             "1 Rakshasa, 1 Assassin, 2 Veterans (15300 XP - Étage 6)",
             "1 Efreeti, 3 Salamanders (12600 XP - Étage 6)",
-            "1 Storm Giant, 1 Fire Giant (15000 XP - Étage 6)"
+            "1 Storm Giant, 1 Fire Giant (15000 XP - Étage 6)",
+            "1 Adult Copper Dragon, 1 Young Copper Dragon (15400 XP - Étage 6)",
+            "1 Erinyes, 1 Chain Devil, 1 Barbed Devil (14100 XP - Étage 6)",
+            "2 Horned Devils (14400 XP - Étage 6)"
         ],
     },
     7: {
         "Facile": [
             "1 Adult White Dragon, 2 Winter Wolves (11400 XP - Étage 7)",
-            "1 Purple Worm (13000 XP - Étage 7)",
+            "1 Adult White Dragon, 1 Young White Dragon (12300 XP - Étage 7)",
             "1 Stone Golem, 1 Clay Golem (10900 XP - Étage 7)",
             "6 Trolls (10800 XP - Étage 7)",
-            "1 Cloud Giant, 1 Fire Giant, 1 Hill Giant (11800 XP - Étage 7)"
+            "1 Cloud Giant, 1 Fire Giant, 1 Hill Giant (11800 XP - Étage 7)",
+            "1 Beholder, 1 Spectator (10700 XP - Étage 7)",
+            "1 Rakshasa, 1 Cult Fanatic, 1 Imp (10650 XP - Étage 7)",
+            "1 Horned Devil, 1 Bone Devil (12200 XP - Étage 7)"
         ],
         "Moyen": [
             "1 Rakshasa, 2 Mages (14600 XP - Étage 7)",
             "1 Mummy Lord, 2 Mummies (14400 XP - Étage 7)",
-            "1 Marilith (15000 XP - Étage 7)",
+            "1 Marilith, 4 Imps (15100 XP - Étage 7)",
             "1 Adult Green Dragon (13000 XP - Étage 7)",
-            "4 Hydras (15600 XP - Étage 7)"
+            "4 Hydras (15600 XP - Étage 7)",
+            "1 Marilith, 1 Imp (15200 XP - Étage 7)",
+            "1 Death Tyrant, 2 Spectators (12900 XP - Étage 7)",
+            "1 Vampire, 1 Wraith (14800 XP - Étage 7)"
         ],
         "Difficile": [
             "1 Adult Blue Dragon (15000 XP - Étage 7)",
             "1 Nalfeshnee, 2 Vrocks, 1 Barlgura (16400 XP - Étage 7)",
             "1 Horned Devil, 1 Ice Devil (18700 XP - Étage 7)",
             "1 Death Tyrant, 5 Spectators (15000 XP - Étage 7)",
-            "1 Adult Black Dragon, 1 Young Black Dragon (14400 XP - Étage 7)"
+            "1 Adult Black Dragon, 1 Young Black Dragon (14400 XP - Étage 7)",
+            "1 Death Slaad, 1 Green Slaad (16900 XP - Étage 7)",
+            "1 Marilith, 1 Barlgura (16800 XP - Étage 7)",
+            "2 Horned Devils, 1 Barbed Devil (16200 XP - Étage 7)"
         ],
     },
     8: {
         "Facile": [
             "1 Adult Brass Dragon, 2 Mummies (11400 XP - Étage 8)",
-            "1 Ice Devil (11500 XP - Étage 8)",
+            "1 Ice Devil, 4 Lemures (11600 XP - Étage 8)",
             "2 Fire Giants, 3 Hell Hounds (12100 XP - Étage 8)",
             "2 Bone Devils, 2 Barbed Devils (13600 XP - Étage 8)",
-            "2 Remorhazes (14400 XP - Étage 8)"
+            "2 Remorhazes (14400 XP - Étage 8)",
+            "1 Adult Brass Dragon, 1 Young Brass Dragon (12300 XP - Étage 8)",
+            "1 Vampire, 1 Vampire Spawn (11800 XP - Étage 8)",
+            "1 Vampire, 1 Specter (13200 XP - Étage 8)"
         ],
         "Moyen": [
             "1 Adult Bronze Dragon, 2 Merrows (13900 XP - Étage 8)",
             "1 Adult Copper Dragon, 2 Invisible Stalkers (16100 XP - Étage 8)",
             "1 Mummy Lord, 2 Wraiths (16600 XP - Étage 8)",
             "2 Cloud Giants, 3 Hill Giants (15400 XP - Étage 8)",
-            "3 Treants (15000 XP - Étage 8)"
+            "3 Treants (15000 XP - Étage 8)",
+            "1 Ultroloth, 1 Arcanaloth (16800 XP - Étage 8)",
+            "1 Gray Slaad, 1 Green Slaad, 1 Blue Slaad (16800 XP - Étage 8)",
+            "1 Adult Blue Dragon, 1 Wyvern (17300 XP - Étage 8)"
         ],
         "Difficile": [
             "1 Dragon Turtle, 4 Merrows (19800 XP - Étage 8)",
             "1 Androsphinx, 2 Mummies (19400 XP - Étage 8)",
             "1 Goristro, 2 Barbed Devils (21600 XP - Étage 8)",
             "1 Adult Gold Dragon (18000 XP - Étage 8)",
-            "1 Storm Giant, 1 Fire Giant, 1 Frost Giant (18900 XP - Étage 8)"
+            "1 Storm Giant, 1 Fire Giant, 1 Frost Giant (18900 XP - Étage 8)",
+            "1 Adult Silver Dragon, 1 Young Silver Dragon (20000 XP - Étage 8)",
+            "1 Balor, 1 Imp (22200 XP - Étage 8)",
+            "1 Death Knight, 1 Wraith (19800 XP - Étage 8)"
         ],
     },
     9: {
@@ -192,22 +264,31 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "1 Adult Red Dragon (18000 XP - Étage 9)",
             "1 Ice Devil, 5 Bearded Devils (15000 XP - Étage 9)",
             "1 Purple Worm, 2 Umber Hulks (16600 XP - Étage 9)",
-            "1 Iron Golem (15000 XP - Étage 9)",
-            "4 Hezrous (15600 XP - Étage 9)"
+            "1 Iron Golem, 4 Magmins (15400 XP - Étage 9)",
+            "4 Hezrous (15600 XP - Étage 9)",
+            "1 Adult Silver Dragon (15000 XP - Étage 9)",
+            "1 Adult Copper Dragon, 1 Young Copper Dragon (15400 XP - Étage 9)",
+            "1 Vampire, 1 Wraith, 1 Vampire Spawn (16600 XP - Étage 9)"
         ],
         "Moyen": [
             "1 Adult Gold Dragon, 1 Young Gold Dragon (23900 XP - Étage 9)",
             "1 Adult White Dragon, 1 Remorhaz, 1 Frost Giant (21100 XP - Étage 9)",
             "2 Nalfeshnees (20000 XP - Étage 9)",
             "2 Storm Giants (20000 XP - Étage 9)",
-            "1 Pit Fiend, 6 Imps (26200 XP - Étage 9)"
+            "1 Pit Fiend, 6 Imps (26200 XP - Étage 9)",
+            "1 Ancient Brass Dragon (25000 XP - Étage 9)",
+            "1 Balor, 1 Barlgura (23800 XP - Étage 9)",
+            "1 Pit Fiend, 1 Imp (25200 XP - Étage 9)"
         ],
         "Difficile": [
             "1 Balor, 4 Vrocks (31200 XP - Étage 9)",
             "2 Horned Devils, 1 Ice Devil (25900 XP - Étage 9)",
             "1 Dragon Turtle, 1 Storm Giant (28000 XP - Étage 9)",
             "1 Androsphinx, 1 Gynosphinx (25200 XP - Étage 9)",
-            "1 Adult Gold Dragon, 1 Adult Silver Dragon (33000 XP - Étage 9)"
+            "1 Adult Gold Dragon, 1 Young Silver Dragon, 1 Wyvern (25300 XP - Étage 9)",
+            "1 Pit Fiend, 1 Chain Devil (28900 XP - Étage 9)",
+            "1 Pit Fiend, 1 Barbed Devil (26800 XP - Étage 9)",
+            "1 Balor, 2 Barlguras (25600 XP - Étage 9)"
         ],
     },
     10: {
@@ -216,21 +297,30 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "1 Adult Blue Dragon, 2 Wyverns (19600 XP - Étage 10)",
             "10 Vampire Spawn (18000 XP - Étage 10)",
             "3 Fire Giants, 3 Hell Hounds (17100 XP - Étage 10)",
-            "1 Marilith, 2 Barlguras (18600 XP - Étage 10)"
+            "1 Marilith, 2 Barlguras (18600 XP - Étage 10)",
+            "1 Erinyes, 1 Horned Devil, 1 Chain Devil (19500 XP - Étage 10)",
+            "1 Marilith, 1 Hezrou (18900 XP - Étage 10)",
+            "1 Rakshasa, 1 Horned Devil (17200 XP - Étage 10)"
         ],
         "Moyen": [
             "1 Lich (33000 XP - Étage 10)",
             "1 Balor, 3 Barlguras (27400 XP - Étage 10)",
             "1 Pit Fiend, 3 Barbed Devils (30400 XP - Étage 10)",
             "1 Ancient Brass Dragon, 1 Young Brass Dragon (27300 XP - Étage 10)",
-            "1 Goristro, 1 Glabrezu, 1 Hezrou (26900 XP - Étage 10)"
+            "1 Goristro, 1 Glabrezu, 1 Hezrou (26900 XP - Étage 10)",
+            "1 Ancient White Dragon, 1 Young White Dragon (27300 XP - Étage 10)",
+            "1 Pit Fiend, 1 Horned Devil (32200 XP - Étage 10)",
+            "1 Planetar (33000 XP - Étage 10)"
         ],
         "Difficile": [
             "1 Solar, 1 Deva (38900 XP - Étage 10)",
             "1 Pit Fiend, 2 Horned Devils (39400 XP - Étage 10)",
             "1 Balor, 1 Marilith (37000 XP - Étage 10)",
             "1 Death Knight, 8 Wraiths (32400 XP - Étage 10)",
-            "1 Ancient White Dragon, 1 Adult White Dragon (35000 XP - Étage 10)"
+            "1 Ancient White Dragon, 1 Adult White Dragon (35000 XP - Étage 10)",
+            "1 Ancient Brass Dragon, 1 Adult Brass Dragon (35000 XP - Étage 10)",
+            "1 Solar (33000 XP - Étage 10)",
+            "1 Lich, 1 Wraith (34800 XP - Étage 10)"
         ],
     },
 };
