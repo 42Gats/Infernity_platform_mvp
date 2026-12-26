@@ -20,7 +20,7 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "4 Ghouls, 1 Ghast (1250 XP)",
             "1 Minotaur, 2 Harpies (1100 XP)",
             "1 Hobgoblin Captain, 3 Hobgoblins, 1 Bugbear (1200 XP)",
-            "1 Green Hag, 2 Quicklings (1100 XP)",
+            "1 Green Hag, 2 Scarecrows (1100 XP)",
             "1 Wight, 2 Ghouls (1100 XP)",
             "1 Hell Hound, 1 Cult Fanatic, 2 Cultists (1200 XP)"
         ],
@@ -224,7 +224,7 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "1 Adult Black Dragon, 1 Young Black Dragon (14400 XP - Étage 7)",
             "1 Death Slaad, 1 Green Slaad (16900 XP - Étage 7)",
             "1 Marilith, 1 Barlgura (16800 XP - Étage 7)",
-            "1 Nightwalker, 1 Devourer (16900 XP - Étage 7)"
+            "2 Horned Devils, 1 Barbed Devil (16200 XP - Étage 7)"
         ],
     },
     8: {
@@ -235,7 +235,7 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "2 Bone Devils, 2 Barbed Devils (13600 XP - Étage 8)",
             "2 Remorhazes (14400 XP - Étage 8)",
             "1 Adult Brass Dragon, 1 Young Brass Dragon (12300 XP - Étage 8)",
-            "1 Skull Lord, 1 Wraith (11800 XP - Étage 8)",
+            "1 Vampire, 1 Vampire Spawn (11800 XP - Étage 8)",
             "1 Vampire, 1 Specter (13200 XP - Étage 8)"
         ],
         "Moyen": [
@@ -267,7 +267,7 @@ window.CATALOG_COMBATS_BY_FLOOR = {
             "1 Iron Golem, 4 Magmins (15400 XP - Étage 9)",
             "4 Hezrous (15600 XP - Étage 9)",
             "1 Adult Silver Dragon (15000 XP - Étage 9)",
-            "1 Nightwalker, 1 Allip, 1 Bodak (17100 XP - Étage 9)",
+            "1 Adult Copper Dragon, 1 Young Copper Dragon (15400 XP - Étage 9)",
             "1 Vampire, 1 Wraith, 1 Vampire Spawn (16600 XP - Étage 9)"
         ],
         "Moyen": [
