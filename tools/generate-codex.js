@@ -27,7 +27,7 @@ function artifactsPage() {
   for (const [rarity, label] of GROUPS) {
     const items = data.ALL_ARTIFACTS.filter(a => a.rarity === rarity);
     out += `## Artefacts ${label}\n\n| Id | Nom | Rareté | Catégorie | Effet |\n|---|---|---|---|---|\n`;
-    for (const a of items) out += `| ${a.id} | **${esc(a.name)}** | ${a.rarity} | ${esc(a.category || '')} | ${esc(a.effect)} |\n`;
+    for (const a of items) out += `| ${a.id} | **${esc(a.name)}** | ${a.rarity} | ${esc(a.slot || a.category || '')} | ${esc(a.effect)} |\n`;
     out += '\n';
   }
   return out;
